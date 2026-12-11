@@ -1,0 +1,28 @@
+track,key,label,psnr_db,ssim,nmse,psnr_case_sd
+reference_baseline,baseline_lowdose_input,Low-Dose Input,23.773219,0.865359,0.233294,2.9115
+reference_baseline,baseline_gaussian3d_s1,Gaussian-3D (sigma=1.0),23.878802,0.886011,0.227712,2.9078
+shared_full_workflow_170_36,shared_wf_base,Base,32.661712,0.956792,0.026495,1.7526
+shared_full_workflow_170_36,shared_wf_ham,Base+HAM,33.106511,0.961658,0.023866,1.7121
+shared_full_workflow_170_36,shared_wf_dcf,Base+DCF,32.840925,0.957211,0.025544,1.8287
+shared_full_workflow_170_36,shared_wf_ham_dcf,Base+HAM+DCF,33.375027,0.962933,0.022465,1.6949
+shared_full_workflow_170_36,shared_wf_mamba,Mamba,32.624096,0.958935,0.027286,1.9477
+shared_full_workflow_170_36,shared_wf_mamba_dcf,Mamba+DCF,33.135892,0.962131,0.023596,1.6928
+external_comparator,comparator_diffpet,DiffPET (author native),31.730689,0.928876,0.033941,2.1040
+single_model_151_17_36_selected,single_151_base_s1234_selected,Base (SpachTransformer) (s1234),32.515370,0.956126,0.027565,1.8731
+single_model_151_17_36_selected,single_151_base_s4321_selected,Base (SpachTransformer) (s4321),32.731949,0.956960,0.026152,1.8360
+single_model_151_17_36_selected,single_151_base_s2026_selected,Base (SpachTransformer) (s2026),32.542696,0.956857,0.027156,1.7398
+single_model_151_17_36_selected,single_151_ham_s1234_selected,Base+HAM (s1234),32.389709,0.954731,0.028456,1.9198
+single_model_151_17_36_selected,single_151_ham_s4321_selected,Base+HAM (s4321),32.761570,0.957416,0.026111,1.8862
+single_model_151_17_36_selected,single_151_ham_s2026_selected,Base+HAM (s2026),33.026741,0.959560,0.024171,1.7196
+single_model_151_17_36_selected,single_151_dcf_s1234_selected,Base+DCF (s1234),32.631667,0.955222,0.026670,1.7700
+single_model_151_17_36_selected,single_151_dcf_s4321_selected,Base+DCF (s4321),32.874893,0.960430,0.025211,1.8430
+single_model_151_17_36_selected,single_151_dcf_s2026_selected,Base+DCF (s2026),32.881558,0.957589,0.025126,1.7921
+single_model_151_17_36_selected,single_151_ham_dcf_s1234_selected,Base+HAM+DCF (HAM-DCF) (s1234),32.793715,0.957527,0.025879,1.8855
+single_model_151_17_36_selected,single_151_ham_dcf_s4321_selected,Base+HAM+DCF (HAM-DCF) (s4321),32.758568,0.956956,0.025919,1.8368
+single_model_151_17_36_selected,single_151_ham_dcf_s2026_selected,Base+HAM+DCF (HAM-DCF) (s2026),33.038145,0.959851,0.024170,1.7680
+single_model_151_17_36_selected,single_151_mamba_s1234_selected,Mamba (s1234),32.510888,0.956817,0.027732,1.9742
+single_model_151_17_36_selected,single_151_mamba_s4321_selected,Mamba (s4321),32.209034,0.952811,0.030068,2.0831
+single_model_151_17_36_selected,single_151_mamba_dcf_s1234_selected,Mamba+DCF (s1234),32.554889,0.957611,0.027130,1.8564
+single_model_151_17_36_selected,single_151_mamba_dcf_s4321_selected,Mamba+DCF (s4321),32.795479,0.960051,0.025571,1.7500
+single_model_151_17_36_selected,single_151_unet3d_s1234_selected,UNet-3D (s1234),32.777907,0.961728,0.025773,1.6820
+single_model_151_17_36_selected,single_151_edcnn3d_s1234_selected,EDCNN-3D (s1234),30.783921,0.941309,0.053720,3.3830

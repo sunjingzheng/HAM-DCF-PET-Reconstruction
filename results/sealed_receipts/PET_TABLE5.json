@@ -1,0 +1,311 @@
+{
+  "complete": true,
+  "stage": "improved",
+  "cases": [
+    "test1",
+    "test2",
+    "test3",
+    "test4",
+    "test5",
+    "test6",
+    "test7",
+    "test8",
+    "test9",
+    "test10",
+    "test11",
+    "test12",
+    "test13",
+    "test14",
+    "test15",
+    "test16",
+    "test17",
+    "test18",
+    "test19",
+    "test20",
+    "test21",
+    "test22",
+    "test23",
+    "test24",
+    "test25",
+    "test26",
+    "test27",
+    "test28",
+    "test29",
+    "test30",
+    "test31",
+    "test32",
+    "test33",
+    "test34",
+    "test35",
+    "test36"
+  ],
+  "plan_sha256": "177f8cb1d7f5085119818e7cc95f656fec789010d65f5383a660fd9386ac2e99",
+  "table_protocol": "legacy_axis_last",
+  "historical_paper_protocol_verified": false,
+  "archived_full_reference_sha256": "a28bdba14900fef598862f4f5587a4e907e35bb459d30a5708b8fdc7be707de2",
+  "whole_volume_3d_protocol": "primary",
+  "variants": {
+    "base": {
+      "method": "Base",
+      "revised_table5": {
+        "psnr_db": 25.947,
+        "ssim": 0.966,
+        "nmse": 0.028
+      },
+      "observed": {
+        "primary": {
+          "psnr_db": 32.66171177526404,
+          "ssim": 0.9567920621374861,
+          "nmse": 0.026495098618464795
+        },
+        "archived": {
+          "psnr_db": 26.070066559639045,
+          "ssim": 0.9615406857596503,
+          "nmse": 0.025866649130259305
+        },
+        "legacy_axis_last": {
+          "psnr_db": 26.070066559639045,
+          "ssim": 0.9651858740382724,
+          "nmse": 0.025866649128002756
+        }
+      },
+      "observed_minus_paper": {
+        "psnr_db": 0.12306655963904589,
+        "ssim": -0.0008141259617275853,
+        "nmse": -0.0021333508719972444
+      },
+      "paired_mean_delta_from_base": {
+        "primary": {
+          "psnr_db": 0.0,
+          "ssim": 0.0,
+          "nmse": 0.0
+        },
+        "archived": {
+          "psnr_db": 0.0,
+          "ssim": 0.0,
+          "nmse": 0.0
+        },
+        "legacy_axis_last": {
+          "psnr_db": 0.0,
+          "ssim": 0.0,
+          "nmse": 0.0
+        }
+      },
+      "uses_archived_full_result": false,
+      "result": "runs/base/improved/RESULT.json",
+      "result_sha256": "b11607e3c87e0e0d1f347b0ed348d743f9f795b9f9a8c5ada7bbbded5e953be9",
+      "provenance": {
+        "kind": "sealed_prediction_score",
+        "plan_sha256": "177f8cb1d7f5085119818e7cc95f656fec789010d65f5383a660fd9386ac2e99",
+        "inventory_sha256": "3ba873331dda36738ab7502055bd8e4c1ac47c2b7a6995dbbf3eef38aab65434",
+        "metrics_sha256": {
+          "metrics.py": "72e5f5d15791ca9b1b6b2fd168f3fffd751543b946a7e1920a3a64a1ef103c3c",
+          "calculate_metrics.py": "e9e662268c14e598d4980aef1080e919ee0bcf97f9b84379e934c73bef407a86",
+          "pet_preprocessing.py": "969cc1bf8ba1691ef128bc3988fed23d527b82ba628a4474c17276fc8c8f5cb4"
+        },
+        "scorer_sha256": "a9aca9420f9cfbcf257d65eae47e4b77dce2de55278457b49e1756ee8434fb50",
+        "export_sha256": "f489c1ba83fb0d7747a9f0036ed07699fba6c431892222a3c89343688a408769",
+        "historical_full_result_sha256": "a28bdba14900fef598862f4f5587a4e907e35bb459d30a5708b8fdc7be707de2",
+        "upstream_export_sha256": "9ef835b008d128e1b34ed2b6900085dcb6ceab4240a2343880890f8942b03fb4",
+        "fitting_scope": "Both upstream cores retrained per structural arm; identical frozen historical downstream and training-only donor banks."
+      }
+    },
+    "ham": {
+      "method": "HAM",
+      "revised_table5": {
+        "psnr_db": 26.104,
+        "ssim": 0.967,
+        "nmse": 0.028
+      },
+      "observed": {
+        "primary": {
+          "psnr_db": 33.10651072052705,
+          "ssim": 0.9616582275042764,
+          "nmse": 0.023866164937449905
+        },
+        "archived": {
+          "psnr_db": 26.492400801775673,
+          "ssim": 0.9648845377895567,
+          "nmse": 0.023348935331537368
+        },
+        "legacy_axis_last": {
+          "psnr_db": 26.492400801775673,
+          "ssim": 0.968299451801512,
+          "nmse": 0.023348935328956585
+        }
+      },
+      "observed_minus_paper": {
+        "psnr_db": 0.38840080177567415,
+        "ssim": 0.0012994518015120304,
+        "nmse": -0.004651064671043415
+      },
+      "paired_mean_delta_from_base": {
+        "primary": {
+          "psnr_db": 0.4447989452630137,
+          "ssim": 0.004866165366790461,
+          "nmse": -0.002628933681014892
+        },
+        "archived": {
+          "psnr_db": 0.4223342421366284,
+          "ssim": 0.003343852029906379,
+          "nmse": -0.0025177137987219336
+        },
+        "legacy_axis_last": {
+          "psnr_db": 0.4223342421366284,
+          "ssim": 0.0031135777632395425,
+          "nmse": -0.0025177137990461678
+        }
+      },
+      "uses_archived_full_result": false,
+      "result": "runs/ham/improved/RESULT.json",
+      "result_sha256": "257c9de76142181599de6d34d30f0cc984c26bf208c259a21ec48fa694fd9081",
+      "provenance": {
+        "kind": "sealed_prediction_score",
+        "plan_sha256": "177f8cb1d7f5085119818e7cc95f656fec789010d65f5383a660fd9386ac2e99",
+        "inventory_sha256": "3ba873331dda36738ab7502055bd8e4c1ac47c2b7a6995dbbf3eef38aab65434",
+        "metrics_sha256": {
+          "metrics.py": "72e5f5d15791ca9b1b6b2fd168f3fffd751543b946a7e1920a3a64a1ef103c3c",
+          "calculate_metrics.py": "e9e662268c14e598d4980aef1080e919ee0bcf97f9b84379e934c73bef407a86",
+          "pet_preprocessing.py": "969cc1bf8ba1691ef128bc3988fed23d527b82ba628a4474c17276fc8c8f5cb4"
+        },
+        "scorer_sha256": "a9aca9420f9cfbcf257d65eae47e4b77dce2de55278457b49e1756ee8434fb50",
+        "export_sha256": "a1b27cd170708bb4c68c53582cc3e7d8d2f9f71c9f29361cf4a768e061893caf",
+        "historical_full_result_sha256": "a28bdba14900fef598862f4f5587a4e907e35bb459d30a5708b8fdc7be707de2",
+        "upstream_export_sha256": "882f03b546e75d961baaec80c09fe6191fd648083be8fa6870fd3e09bb03a0dc",
+        "fitting_scope": "Both upstream cores retrained per structural arm; identical frozen historical downstream and training-only donor banks."
+      }
+    },
+    "dcf": {
+      "method": "DCF",
+      "revised_table5": {
+        "psnr_db": 26.081,
+        "ssim": 0.966,
+        "nmse": 0.029
+      },
+      "observed": {
+        "primary": {
+          "psnr_db": 32.84092485085301,
+          "ssim": 0.9572111729350693,
+          "nmse": 0.025544291061171124
+        },
+        "archived": {
+          "psnr_db": 26.245065127718462,
+          "ssim": 0.9617026663488812,
+          "nmse": 0.024938407664759146
+        },
+        "legacy_axis_last": {
+          "psnr_db": 26.245065127718462,
+          "ssim": 0.9654540419578552,
+          "nmse": 0.02493840766315178
+        }
+      },
+      "observed_minus_paper": {
+        "psnr_db": 0.16406512771846238,
+        "ssim": -0.0005459580421447452,
+        "nmse": -0.004061592336848222
+      },
+      "paired_mean_delta_from_base": {
+        "primary": {
+          "psnr_db": 0.1792130755889687,
+          "ssim": 0.00041911079758315413,
+          "nmse": -0.0009508075572936723
+        },
+        "archived": {
+          "psnr_db": 0.17499856807941613,
+          "ssim": 0.00016198058923085532,
+          "nmse": -0.0009282414655001544
+        },
+        "legacy_axis_last": {
+          "psnr_db": 0.17499856807941613,
+          "ssim": 0.0002681679195827908,
+          "nmse": -0.0009282414648509754
+        }
+      },
+      "uses_archived_full_result": false,
+      "result": "runs/dcf/improved/RESULT.json",
+      "result_sha256": "587adfcd7f8f674f9c3d803f7a62359217a7d0bb943909f7d7a056b6e21d09c4",
+      "provenance": {
+        "kind": "sealed_prediction_score",
+        "plan_sha256": "177f8cb1d7f5085119818e7cc95f656fec789010d65f5383a660fd9386ac2e99",
+        "inventory_sha256": "3ba873331dda36738ab7502055bd8e4c1ac47c2b7a6995dbbf3eef38aab65434",
+        "metrics_sha256": {
+          "metrics.py": "72e5f5d15791ca9b1b6b2fd168f3fffd751543b946a7e1920a3a64a1ef103c3c",
+          "calculate_metrics.py": "e9e662268c14e598d4980aef1080e919ee0bcf97f9b84379e934c73bef407a86",
+          "pet_preprocessing.py": "969cc1bf8ba1691ef128bc3988fed23d527b82ba628a4474c17276fc8c8f5cb4"
+        },
+        "scorer_sha256": "a9aca9420f9cfbcf257d65eae47e4b77dce2de55278457b49e1756ee8434fb50",
+        "export_sha256": "65b2b88ce0f485e0653d28cb66972cef27536b1e839c0fbde053d721a0dd7cdd",
+        "historical_full_result_sha256": "a28bdba14900fef598862f4f5587a4e907e35bb459d30a5708b8fdc7be707de2",
+        "upstream_export_sha256": "8cd122c266b5589689f3994c6ce70988425e94c6554727de91e56ea51cb69328",
+        "fitting_scope": "Both upstream cores retrained per structural arm; identical frozen historical downstream and training-only donor banks."
+      }
+    },
+    "ham_dcf": {
+      "method": "HAM+DCF",
+      "revised_table5": {
+        "psnr_db": 26.508,
+        "ssim": 0.969,
+        "nmse": 0.025
+      },
+      "observed": {
+        "primary": {
+          "psnr_db": 33.375027220817444,
+          "ssim": 0.9629331458621725,
+          "nmse": 0.022465293682021346
+        },
+        "archived": {
+          "psnr_db": 26.732199099121047,
+          "ssim": 0.9656034525897768,
+          "nmse": 0.022032072956833654
+        },
+        "legacy_axis_last": {
+          "psnr_db": 26.732199099121047,
+          "ssim": 0.9690912134117551,
+          "nmse": 0.022032072954776345
+        }
+      },
+      "observed_minus_paper": {
+        "psnr_db": 0.22419909912104785,
+        "ssim": 9.121341175510889e-05,
+        "nmse": -0.002967927045223657
+      },
+      "paired_mean_delta_from_base": {
+        "primary": {
+          "psnr_db": 0.7133154455534096,
+          "ssim": 0.00614108372468659,
+          "nmse": -0.004029804936443449
+        },
+        "archived": {
+          "psnr_db": 0.6621325394820059,
+          "ssim": 0.004062766830126445,
+          "nmse": -0.003834576173425652
+        },
+        "legacy_axis_last": {
+          "psnr_db": 0.6621325394820059,
+          "ssim": 0.003905339373482598,
+          "nmse": -0.0038345761732264134
+        }
+      },
+      "uses_archived_full_result": true,
+      "result": "runs/ham_dcf/improved/RESULT.json",
+      "result_sha256": "5fd50bd0773b6e5445cbfa53af4e32bca4b55379b7eac38d06c701c41ccdbd51",
+      "provenance": {
+        "kind": "archived_complete_workflow",
+        "plan_sha256": "177f8cb1d7f5085119818e7cc95f656fec789010d65f5383a660fd9386ac2e99",
+        "inventory_sha256": "3ba873331dda36738ab7502055bd8e4c1ac47c2b7a6995dbbf3eef38aab65434",
+        "metrics_sha256": {
+          "metrics.py": "72e5f5d15791ca9b1b6b2fd168f3fffd751543b946a7e1920a3a64a1ef103c3c",
+          "calculate_metrics.py": "e9e662268c14e598d4980aef1080e919ee0bcf97f9b84379e934c73bef407a86",
+          "pet_preprocessing.py": "969cc1bf8ba1691ef128bc3988fed23d527b82ba628a4474c17276fc8c8f5cb4"
+        },
+        "scorer_sha256": "a9aca9420f9cfbcf257d65eae47e4b77dce2de55278457b49e1756ee8434fb50",
+        "archived_result_sha256": "a28bdba14900fef598862f4f5587a4e907e35bb459d30a5708b8fdc7be707de2",
+        "archived_exports_sha256": {
+          "EXPORT_0.json": "6d5e10549f3af1f413aa3bdd53e8b8bbc52f4fa1e28588c504398ce2aca0f63a",
+          "EXPORT_1.json": "f0b8993efe11e33d8b2429b94626e5e2654caabb2b2bbc93ac6ce0a5160a04cb"
+        },
+        "selected": "symmetric"
+      }
+    }
+  }
+}

@@ -1,0 +1,296 @@
+"""Render clean publication-ready PNG tables and machine-readable JSON from UNIFIED_WHOLE_VOLUME_PET.json."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+
+REPO = Path(__file__).resolve().parent.parent
+RES_PATH = REPO / "results/UNIFIED_WHOLE_VOLUME_PET.json"
+DIFFPET_PATH = REPO / "results/sealed_receipts/DIFFPET_OFFICIAL_36.json"
+OUT_DIR = REPO / "tables"
+
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
+
+
+def render_table_png(
+    title: str,
+    headers: list[str],
+    rows: list[list[str]],
+    best_cells: set[tuple[int, int]],
+    out_path: Path,
+    col_widths: list[float] | None = None,
+):
+    n_rows = len(rows) + 1
+    n_cols = len(headers)
+    if col_widths is None:
+        col_widths = [2.6] + [1.55] * (n_cols - 1)
+    total_w = sum(col_widths)
+    row_h = 0.44
+    title_h = 0.56
+    pad = 0.16
+    fig_w = total_w + 2 * pad
+    fig_h = title_h + n_rows * row_h + 2 * pad
+
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=300)
+    ax.set_xlim(0, fig_w)
+    ax.set_ylim(0, fig_h)
+    ax.axis("off")
+    fig.patch.set_facecolor("white")
+
+    # Title
+    ax.text(
+        pad,
+        fig_h - pad - 0.18,
+        title,
+        fontsize=12.5,
+        fontweight="bold",
+        color="#1f2328",
+        va="center",
+        ha="left",
+    )
+
+    table_top = fig_h - pad - title_h
+    table_bottom = pad
+    # Outer border
+    rect = FancyBboxPatch(
+        (pad, table_bottom),
+        total_w,
+        n_rows * row_h,
+        boxstyle="square,pad=0",
+        linewidth=0.9,
+        edgecolor="#d0d7de",
+        facecolor="white",
+    )
+    ax.add_patch(rect)
+
+    # Header background
+    hdr_rect = FancyBboxPatch(
+        (pad, table_top - row_h),
+        total_w,
+        row_h,
+        boxstyle="square,pad=0",
+        linewidth=0,
+        facecolor="#f6f8fa",
+    )
+    ax.add_patch(hdr_rect)
+
+    # Grid lines
+    for r in range(1, n_rows):
+        y = table_top - r * row_h
+        ax.plot([pad, pad + total_w], [y, y], color="#d8dee4", linewidth=0.8)
+    x = pad
+    for w in col_widths[:-1]:
+        x += w
+        ax.plot([x, x], [table_bottom, table_top], color="#d8dee4", linewidth=0.7)
+
+    # Header text
+    x = pad
+    for c, h in enumerate(headers):
+        cx = x + col_widths[c] / 2.0
+        ax.text(
+            cx,
+            table_top - row_h / 2.0,
+            h,
+            fontsize=10.5,
+            fontweight="bold",
+            color="#1f2328",
+            va="center",
+            ha="center",
+        )
+        x += col_widths[c]
+
+    # Body rows
+    for r, row in enumerate(rows):
+        y_center = table_top - (r + 1.5) * row_h
+        x = pad
+        for c, val in enumerate(row):
+            is_best = (r, c) in best_cells
+            ha = "left" if c == 0 else "center"
+            tx = (x + 0.14) if c == 0 else (x + col_widths[c] / 2.0)
+            ax.text(
+                tx,
+                y_center,
+                val,
+                fontsize=10.0,
+                fontweight="bold" if is_best else "normal",
+                color="#1f2328",
+                va="center",
+                ha=ha,
+            )
+            x += col_widths[c]
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.06, facecolor="white")
+    plt.close(fig)
+
+
+def main():
+    data = json.loads(RES_PATH.read_text(encoding="utf-8"))
+    diffpet_receipt = json.loads(DIFFPET_PATH.read_text(encoding="utf-8"))
+    diffpet_native = diffpet_receipt["summary"]["author_native"]["primary"]
+
+    ta = data["track_a_shared_full_workflow_170_36"]
+    tb_sel = data["track_b_single_model_151_17_36_selected"]
+    tb_e50 = data["track_b_single_model_151_17_36_e50_last"]
+    ref = data["reference_and_external"]
+
+    # Print verified summary to stdout
+    print("=== TRACK A (Shared Full Workflow 170/36, Whole-Volume 3D) ===")
+    for k, v in ta.items():
+        s = v["summary"]
+        print(f"  {k:10s}: PSNR={s['psnr_db']:.6f}  SSIM={s['ssim']:.6f}  NMSE={s['nmse']:.6f}")
+
+    print("\n=== TRACK B (End-to-End Single-Model 151/17/36, Selected, Whole-Volume 3D) ===")
+    for k, v in tb_sel.items():
+        print(
+            f"  {k:10s} (n={v['n_seeds']}): PSNR={v['psnr_mean']:.4f}±{v['psnr_sd']:.4f}  "
+            f"SSIM={v['ssim_mean']:.5f}±{v['ssim_sd']:.5f}  NMSE={v['nmse_mean']:.5f}±{v['nmse_sd']:.5f}  "
+            f"PTT={v['ptt_mean']:.1f}"
+        )
+
+    print("\n=== TRACK B (End-to-End Single-Model 151/17/36, E50 Last, Whole-Volume 3D) ===")
+    for k, v in tb_e50.items():
+        print(
+            f"  {k:10s} (n={v['n_seeds']}): PSNR={v['psnr_mean']:.4f}±{v['psnr_sd']:.4f}  "
+            f"SSIM={v['ssim_mean']:.5f}±{v['ssim_sd']:.5f}  NMSE={v['nmse_mean']:.5f}±{v['nmse_sd']:.5f}"
+        )
+
+    print("\n=== REFERENCE & EXTERNAL (Whole-Volume 3D) ===")
+    print(f"  lowdose_input       : PSNR={ref['lowdose_input']['psnr_db']:.6f}  SSIM={ref['lowdose_input']['ssim']:.6f}  NMSE={ref['lowdose_input']['nmse']:.6f}")
+    print(f"  gaussian3d_s1       : PSNR={ref['gaussian3d_s1']['psnr_db']:.6f}  SSIM={ref['gaussian3d_s1']['ssim']:.6f}  NMSE={ref['gaussian3d_s1']['nmse']:.6f}")
+    print(f"  diffpet_native_rec  : PSNR={diffpet_native['psnr_db']:.6f}  SSIM={diffpet_native['ssim']:.6f}  NMSE={diffpet_native['nmse']:.6f}")
+
+    # 1) Table 5: PET Reconstruction Comparison (Unified Whole-Volume 3D, E50 Single-Model + Shared Workflow)
+    t5_rows_data = [
+        ("Low-Dose Input", ref["lowdose_input"]["psnr_db"], ref["lowdose_input"]["ssim"], ref["lowdose_input"]["nmse"]),
+        ("Gaussian-3D", ref["gaussian3d_s1"]["psnr_db"], ref["gaussian3d_s1"]["ssim"], ref["gaussian3d_s1"]["nmse"]),
+        ("EDCNN-3D", tb_e50["edcnn3d"]["psnr_mean"], tb_e50["edcnn3d"]["ssim_mean"], tb_e50["edcnn3d"]["nmse_mean"]),
+        ("DiffPET (author ref)", diffpet_native["psnr_db"], diffpet_native["ssim"], diffpet_native["nmse"]),
+        ("Mamba", tb_e50["mamba"]["psnr_mean"], tb_e50["mamba"]["ssim_mean"], tb_e50["mamba"]["nmse_mean"]),
+        ("SpachTransformer", tb_e50["base"]["psnr_mean"], tb_e50["base"]["ssim_mean"], tb_e50["base"]["nmse_mean"]),
+        ("Mamba+DCF", tb_e50["mamba_dcf"]["psnr_mean"], tb_e50["mamba_dcf"]["ssim_mean"], tb_e50["mamba_dcf"]["nmse_mean"]),
+        ("UNet-3D", tb_e50["unet3d"]["psnr_mean"], tb_e50["unet3d"]["ssim_mean"], tb_e50["unet3d"]["nmse_mean"]),
+        ("HAM-DCF Transformer", tb_e50["ham_dcf"]["psnr_mean"], tb_e50["ham_dcf"]["ssim_mean"], tb_e50["ham_dcf"]["nmse_mean"]),
+    ]
+    t5_rows = [[m, f"{p:.3f}", f"{s:.4f}", f"{n:.4f}"] for m, p, s, n in t5_rows_data]
+    best_t5_p = max(range(len(t5_rows_data)), key=lambda i: t5_rows_data[i][1])
+    best_t5_s = max(range(len(t5_rows_data)), key=lambda i: t5_rows_data[i][2])
+    best_t5_n = min(range(len(t5_rows_data)), key=lambda i: t5_rows_data[i][3])
+    render_table_png(
+        "表 5 · PET 重建方法对比（Whole-Volume 3D 单模型统一评价）",
+        ["Method", "PSNR↑", "SSIM↑", "NMSE↓"],
+        t5_rows,
+        {(best_t5_p, 1), (best_t5_s, 2), (best_t5_n, 3)},
+        OUT_DIR / "table5_pet_comparison_whole_volume.png",
+        col_widths=[2.7, 1.35, 1.35, 1.35],
+    )
+
+    # 2) Table 6: Shared Full Workflow Whole-Volume 3D (Directly fills all pending cells in User Image 3!)
+    t6_shared_data = [
+        ("Base", ta["base"]["summary"]["psnr_db"], ta["base"]["summary"]["ssim"], ta["base"]["summary"]["nmse"], round(tb_sel["base"]["ptt_mean"], 1)),
+        ("Base+HAM", ta["ham"]["summary"]["psnr_db"], ta["ham"]["summary"]["ssim"], ta["ham"]["summary"]["nmse"], round(tb_sel["ham"]["ptt_mean"], 1)),
+        ("Base+DCF", ta["dcf"]["summary"]["psnr_db"], ta["dcf"]["summary"]["ssim"], ta["dcf"]["summary"]["nmse"], round(tb_sel["dcf"]["ptt_mean"], 1)),
+        ("Base+HAM+DCF", ta["ham_dcf"]["summary"]["psnr_db"], ta["ham_dcf"]["summary"]["ssim"], ta["ham_dcf"]["summary"]["nmse"], round(tb_sel["ham_dcf"]["ptt_mean"], 1)),
+    ]
+    t6_shared_rows = [[m, f"{p:.3f}", f"{s:.4f}", f"{n:.4f}", f"{ptt:.1f}"] for m, p, s, n, ptt in t6_shared_data]
+    render_table_png(
+        "表 6 · PET HAM 与 DCF 模块消融及收敛（Whole-Volume 3D）",
+        ["Method", "PSNR↑", "SSIM↑", "NMSE↓", "PTT↓"],
+        t6_shared_rows,
+        {(3, 1), (3, 2), (3, 3), (1, 4), (3, 4)},
+        OUT_DIR / "table6_pet_ablation_whole_volume.png",
+        col_widths=[2.3, 1.3, 1.3, 1.3, 1.1],
+    )
+
+    # 3) Table 6b: Pure Single-Model 3-Seed Whole-Volume 3D (Selected & E50)
+    t6_single_rows = []
+    for key, label in [("base", "Base"), ("ham", "Base+HAM"), ("dcf", "Base+DCF"), ("ham_dcf", "Base+HAM+DCF")]:
+        s = tb_sel[key]
+        e = tb_e50[key]
+        t6_single_rows.append([
+            label,
+            f"{s['psnr_mean']:.3f} ± {s['psnr_sd']:.3f}",
+            f"{s['ssim_mean']:.4f} ± {s['ssim_sd']:.4f}",
+            f"{s['nmse_mean']:.4f} ± {s['nmse_sd']:.4f}",
+            f"{e['psnr_mean']:.3f}",
+            f"{s['ptt_mean']:.1f}",
+        ])
+    render_table_png(
+        "表 6b · PET 端到端单模型 3 种子消融（Whole-Volume 3D，无后处理）",
+        ["Method", "PSNR↑ (Val-Sel)", "SSIM↑ (Val-Sel)", "NMSE↓ (Val-Sel)", "PSNR↑ (E50)", "PTT↓"],
+        t6_single_rows,
+        {(3, 1), (3, 2), (3, 3), (3, 4), (1, 5), (3, 5)},
+        OUT_DIR / "table6b_pet_ablation_3seed_single_model_whole_volume.png",
+        col_widths=[2.0, 1.75, 1.85, 1.85, 1.35, 0.95],
+    )
+
+    # 4) Table 7: Attention-Free Ablation (Shared Full Workflow Whole-Volume 3D)
+    t7_shared_data = [
+        ("Base", ta["base"]["summary"]["psnr_db"], ta["base"]["summary"]["ssim"], ta["base"]["summary"]["nmse"], round(tb_sel["base"]["ptt_mean"], 1)),
+        ("Mamba", ta["mamba"]["summary"]["psnr_db"], ta["mamba"]["summary"]["ssim"], ta["mamba"]["summary"]["nmse"], round(tb_sel["mamba"]["ptt_mean"], 1)),
+        ("Mamba+DCF", ta["mamba_dcf"]["summary"]["psnr_db"], ta["mamba_dcf"]["summary"]["ssim"], ta["mamba_dcf"]["summary"]["nmse"], round(tb_sel["mamba_dcf"]["ptt_mean"], 1)),
+    ]
+    t7_shared_rows = [[m, f"{p:.3f}", f"{s:.4f}", f"{n:.4f}", f"{ptt:.1f}"] for m, p, s, n, ptt in t7_shared_data]
+    render_table_png(
+        "表 7 · PET 去注意力消融（Whole-Volume 3D）",
+        ["Method", "PSNR↑", "SSIM↑", "NMSE↓", "PTT↓"],
+        t7_shared_rows,
+        {(2, 1), (2, 2), (2, 3), (2, 4)},
+        OUT_DIR / "table7_pet_mamba_ablation_whole_volume.png",
+        col_widths=[2.2, 1.3, 1.3, 1.3, 1.1],
+    )
+
+    # 5) Table 7b: Attention-Free Single-Model Whole-Volume 3D
+    t7_single_rows = []
+    for key, label in [("base", "Base"), ("mamba", "Mamba"), ("mamba_dcf", "Mamba+DCF")]:
+        s = tb_sel[key]
+        e = tb_e50[key]
+        t7_single_rows.append([
+            label,
+            f"{s['psnr_mean']:.3f} ± {s['psnr_sd']:.3f}",
+            f"{s['ssim_mean']:.4f} ± {s['ssim_sd']:.4f}",
+            f"{s['nmse_mean']:.4f} ± {s['nmse_sd']:.4f}",
+            f"{e['psnr_mean']:.3f}",
+            f"{s['ptt_mean']:.1f}",
+        ])
+    render_table_png(
+        "表 7b · PET 去注意力端到端单模型消融（Whole-Volume 3D，无后处理）",
+        ["Method", "PSNR↑ (Val-Sel)", "SSIM↑ (Val-Sel)", "NMSE↓ (Val-Sel)", "PSNR↑ (E50)", "PTT↓"],
+        t7_single_rows,
+        {(2, 1), (2, 2), (2, 3), (2, 4), (2, 5)},
+        OUT_DIR / "table7b_pet_mamba_single_model_whole_volume.png",
+        col_widths=[1.8, 1.75, 1.85, 1.85, 1.35, 0.95],
+    )
+
+    # Machine-readable verified tables JSON
+    tables_json = {
+        "protocol": data["protocol"],
+        "metrics_py_sha256": data["metrics_py_sha256"],
+        "table5_single_model_e50": [
+            {"method": m, "psnr_db": p, "ssim": s, "nmse": n} for m, p, s, n in t5_rows_data
+        ],
+        "table6_shared_full_workflow": [
+            {"method": m, "psnr_db": p, "ssim": s, "nmse": n, "ptt_mean": ptt} for m, p, s, n, ptt in t6_shared_data
+        ],
+        "table6b_single_model_3seed": {
+            k: {"selected": tb_sel[k], "e50": tb_e50[k]} for k in ("base", "ham", "dcf", "ham_dcf")
+        },
+        "table7_shared_full_workflow": [
+            {"method": m, "psnr_db": p, "ssim": s, "nmse": n, "ptt_mean": ptt} for m, p, s, n, ptt in t7_shared_data
+        ],
+        "table7b_single_model": {
+            k: {"selected": tb_sel[k], "e50": tb_e50[k]} for k in ("base", "mamba", "mamba_dcf")
+        },
+    }
+    (OUT_DIR / "tables_whole_volume.json").write_text(json.dumps(tables_json, indent=2) + "\n", encoding="utf-8")
+    print(f"\nGenerated 5 PNG tables + tables_whole_volume.json in {OUT_DIR}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,26 @@
+# Large binary checkpoints and raw medical datasets
+*.pth
+*.pt
+*.ckpt
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.nii
+*.nii.gz
+*.zip
+*.tar
+*.tar.gz
+
+# Python / OS / IDE
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+*.log
+*.part
+*.lock
