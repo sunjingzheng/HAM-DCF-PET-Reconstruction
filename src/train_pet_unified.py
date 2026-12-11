@@ -281,6 +281,7 @@ def main():
     args = ap.parse_args()
 
     torch.set_num_threads(4)
+    torch.backends.cudnn.benchmark = True
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -328,8 +329,8 @@ def main():
     else:
         criterion = nn.L1Loss()
 
-    scaler = torch.cuda.amp.GradScaler(enabled=args.amp and device.type == "cuda")
-    scaler_d = torch.cuda.amp.GradScaler(enabled=args.amp and device.type == "cuda") if is_gan else None
+    scaler = torch.amp.GradScaler("cuda", enabled=args.amp and device.type == "cuda", init_scale=2.0 ** 12)
+    scaler_d = torch.amp.GradScaler("cuda", enabled=args.amp and device.type == "cuda", init_scale=2.0 ** 12) if is_gan else None
 
     start_epoch = 1
     best_val_psnr = -1.0
@@ -369,15 +370,16 @@ def main():
         model.train()
         if disc is not None:
             disc.train()
-        loss_sum, n_steps = 0.0, 0
+        loss_sum, n_steps, n_updated = 0.0, 0, 0
 
         for x, y in loader:
             x = x.to(device, non_blocking=True)
             y = y.to(device, non_blocking=True)
+            prev_step_count = getattr(opt_g, "_step_count", 0)
 
             if is_ddpm:
                 opt_g.zero_grad(set_to_none=True)
-                with torch.cuda.amp.autocast(enabled=args.amp and device.type == "cuda"):
+                with torch.amp.autocast("cuda", enabled=args.amp and device.type == "cuda"):
                     loss = model.training_loss(x, y)
                 if torch.isfinite(loss):
                     scaler.scale(loss).backward()
@@ -385,21 +387,24 @@ def main():
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    if ema is not None:
-                        ema.update(model)
+                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    if stepped:
+                        n_updated += 1
+                        if ema is not None:
+                            ema.update(model)
                     loss_sum += float(loss.item())
                     n_steps += 1
             elif is_gan:
                 # 1. Discriminator update
                 opt_d.zero_grad(set_to_none=True)
-                with torch.cuda.amp.autocast(enabled=args.amp and device.type == "cuda"):
+                with torch.amp.autocast("cuda", enabled=args.amp and device.type == "cuda"):
                     with torch.no_grad():
                         fake = model(x)
                     real_in = torch.cat([x, y, sobel.magnitude(y)], dim=1)
                     fake_in = torch.cat([x, fake.detach(), sobel.magnitude(fake.detach())], dim=1)
                     pred_real = disc(real_in)
                     pred_fake = disc(fake_in)
-                    loss_d = 0.5 * (F.mse_loss(pred_real, torch.ones_like(pred_real)) + F.mse_loss(pred_fake, torch.zeros_like(pred_fake)))
+                    loss_d = 0.5 * (F.mse_loss(pred_real.float(), torch.ones_like(pred_real, dtype=torch.float32)) + F.mse_loss(pred_fake.float(), torch.zeros_like(pred_fake, dtype=torch.float32)))
                 if torch.isfinite(loss_d):
                     scaler_d.scale(loss_d).backward()
                     scaler_d.unscale_(opt_d)
@@ -409,39 +414,49 @@ def main():
 
                 # 2. Generator update (L1 + Edge L1 + 0.01 LSGAN)
                 opt_g.zero_grad(set_to_none=True)
-                with torch.cuda.amp.autocast(enabled=args.amp and device.type == "cuda"):
+                with torch.amp.autocast("cuda", enabled=args.amp and device.type == "cuda"):
                     fake = model(x)
-                    fake_edge = sobel.magnitude(fake)
-                    real_edge = sobel.magnitude(y)
-                    pred_fake_g = disc(torch.cat([x, fake, fake_edge], dim=1))
+                with torch.amp.autocast("cuda", enabled=False):
+                    fake_f, y_f, x_f = fake.float(), y.float(), x.float()
+                    fake_edge = sobel.magnitude(fake_f)
+                    real_edge = sobel.magnitude(y_f)
+                    pred_fake_g = disc(torch.cat([x_f, fake_f, fake_edge], dim=1))
                     loss_adv = F.mse_loss(pred_fake_g, torch.ones_like(pred_fake_g))
-                    loss_g = F.l1_loss(fake, y) + 0.1 * F.l1_loss(fake_edge, real_edge) + 0.01 * loss_adv
+                    loss_g = F.l1_loss(fake_f, y_f) + 0.1 * F.l1_loss(fake_edge, real_edge) + 0.01 * loss_adv
                 if torch.isfinite(loss_g):
                     scaler.scale(loss_g).backward()
                     scaler.unscale_(opt_g)
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    if ema is not None:
-                        ema.update(model)
+                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    if stepped:
+                        n_updated += 1
+                        if ema is not None:
+                            ema.update(model)
                     loss_sum += float(loss_g.item())
                     n_steps += 1
             else:
                 opt_g.zero_grad(set_to_none=True)
-                with torch.cuda.amp.autocast(enabled=args.amp and device.type == "cuda"):
+                with torch.amp.autocast("cuda", enabled=args.amp and device.type == "cuda"):
                     pred = model(x)
-                    loss = criterion(pred, y)
+                loss = criterion(pred.float(), y.float())
                 if torch.isfinite(loss):
                     scaler.scale(loss).backward()
                     scaler.unscale_(opt_g)
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    if ema is not None:
-                        ema.update(model)
+                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    if stepped:
+                        n_updated += 1
+                        if ema is not None:
+                            ema.update(model)
                     loss_sum += float(loss.item())
                     n_steps += 1
 
+        if n_updated == 0:
+            raise RuntimeError(f"Zero optimizer steps succeeded in epoch {epoch} (all steps skipped due to overflow/NaN)")
         sched_g.step()
         if sched_d is not None:
             sched_d.step()
@@ -463,7 +478,7 @@ def main():
                 best_epoch = epoch
                 torch.save({"epoch": epoch, "model": eval_model.state_dict(), "val_summary": val_summary}, sel_ckpt)
             print(
-                f"  ep {epoch:03d}/{args.epochs} | loss={loss_sum/max(n_steps,1):.5f} lr={sched_g.get_last_lr()[0]:.2e} "
+                f"  ep {epoch:03d}/{args.epochs} | loss={loss_sum/max(n_steps,1):.5f} upd={n_updated}/{len(loader)} lr={sched_g.get_last_lr()[0]:.2e} "
                 f"| val3D PSNR={vp:.4f} SSIM={vs:.5f} NMSE={vn:.5f} {'*BEST*' if is_best else ''} "
                 f"| tr={train_sec:.1f}s val={val_sec:.1f}s",
                 flush=True,
