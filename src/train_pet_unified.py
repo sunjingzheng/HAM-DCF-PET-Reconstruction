@@ -382,12 +382,13 @@ def main():
                 with torch.amp.autocast("cuda", enabled=args.amp and device.type == "cuda"):
                     loss = model.training_loss(x, y)
                 if torch.isfinite(loss):
+                    scale_before = scaler.get_scale()
                     scaler.scale(loss).backward()
                     scaler.unscale_(opt_g)
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    stepped = (not scaler.is_enabled()) or (scaler.get_scale() >= scale_before)
                     if stepped:
                         n_updated += 1
                         if ema is not None:
@@ -424,12 +425,13 @@ def main():
                     loss_adv = F.mse_loss(pred_fake_g, torch.ones_like(pred_fake_g))
                     loss_g = F.l1_loss(fake_f, y_f) + 0.1 * F.l1_loss(fake_edge, real_edge) + 0.01 * loss_adv
                 if torch.isfinite(loss_g):
+                    scale_before = scaler.get_scale()
                     scaler.scale(loss_g).backward()
                     scaler.unscale_(opt_g)
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    stepped = (not scaler.is_enabled()) or (scaler.get_scale() >= scale_before)
                     if stepped:
                         n_updated += 1
                         if ema is not None:
@@ -442,12 +444,13 @@ def main():
                     pred = model(x)
                 loss = criterion(pred.float(), y.float())
                 if torch.isfinite(loss):
+                    scale_before = scaler.get_scale()
                     scaler.scale(loss).backward()
                     scaler.unscale_(opt_g)
                     nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     scaler.step(opt_g)
                     scaler.update()
-                    stepped = getattr(opt_g, "_step_count", 0) > prev_step_count
+                    stepped = (not scaler.is_enabled()) or (scaler.get_scale() >= scale_before)
                     if stepped:
                         n_updated += 1
                         if ema is not None:
