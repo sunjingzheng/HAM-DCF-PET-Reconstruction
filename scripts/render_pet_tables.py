@@ -12,6 +12,7 @@ from matplotlib.patches import FancyBboxPatch
 REPO = Path(__file__).resolve().parent.parent
 RES_PATH = REPO / "results/UNIFIED_WHOLE_VOLUME_PET.json"
 DIFFPET_PATH = REPO / "results/sealed_receipts/DIFFPET_OFFICIAL_36.json"
+IMP_DIR = REPO / "results/improve_20261211"
 OUT_DIR = REPO / "tables"
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
@@ -166,11 +167,26 @@ def main():
     print(f"  gaussian3d_s1       : PSNR={ref['gaussian3d_s1']['psnr_db']:.6f}  SSIM={ref['gaussian3d_s1']['ssim']:.6f}  NMSE={ref['gaussian3d_s1']['nmse']:.6f}")
     print(f"  diffpet_native_rec  : PSNR={diffpet_native['psnr_db']:.6f}  SSIM={diffpet_native['ssim']:.6f}  NMSE={diffpet_native['nmse']:.6f}")
 
-    # 1) Table 5: PET Reconstruction Comparison (Unified Whole-Volume 3D, E50 Single-Model + Shared Workflow)
+    # Load newly completed Table 5 baselines & v2 recipe results from improve_20261211
+    def _load_imp(name: str, ckpt: str = "selected"):
+        p = IMP_DIR / f"{name}.json"
+        if not p.exists():
+            return None
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d["official_36"][ckpt]["summary"]["primary"]
+
+    deeppet_e50 = _load_imp("deeppet3d_s1234", "last")
+    eagan_e50 = _load_imp("eagan3d_s1234", "last")
+    ddpm_sel = _load_imp("ddpm3d_s1234", "selected")
+
+    # 1) Table 5: Complete Paper Table 5 Comparison (Unified Whole-Volume 3D, 50-ep Single-Model)
     t5_rows_data = [
         ("Low-Dose Input", ref["lowdose_input"]["psnr_db"], ref["lowdose_input"]["ssim"], ref["lowdose_input"]["nmse"]),
         ("Gaussian-3D", ref["gaussian3d_s1"]["psnr_db"], ref["gaussian3d_s1"]["ssim"], ref["gaussian3d_s1"]["nmse"]),
         ("EDCNN-3D", tb_e50["edcnn3d"]["psnr_mean"], tb_e50["edcnn3d"]["ssim_mean"], tb_e50["edcnn3d"]["nmse_mean"]),
+        ("DDPM-3D", ddpm_sel["psnr_db"], ddpm_sel["ssim"], ddpm_sel["nmse"]),
+        ("Ea-GAN-3D", eagan_e50["psnr_db"], eagan_e50["ssim"], eagan_e50["nmse"]),
+        ("DeepPET-3D", deeppet_e50["psnr_db"], deeppet_e50["ssim"], deeppet_e50["nmse"]),
         ("DiffPET (author ref)", diffpet_native["psnr_db"], diffpet_native["ssim"], diffpet_native["nmse"]),
         ("Mamba", tb_e50["mamba"]["psnr_mean"], tb_e50["mamba"]["ssim_mean"], tb_e50["mamba"]["nmse_mean"]),
         ("SpachTransformer", tb_e50["base"]["psnr_mean"], tb_e50["base"]["ssim_mean"], tb_e50["base"]["nmse_mean"]),
@@ -189,6 +205,32 @@ def main():
         {(best_t5_p, 1), (best_t5_s, 2), (best_t5_n, 3)},
         OUT_DIR / "table5_pet_comparison_whole_volume.png",
         col_widths=[2.7, 1.35, 1.35, 1.35],
+    )
+
+    # 1b) Table 5b: Improved v2 Recipe (Composite L1+3D-SSIM+3D-Sobel + EMA + Cosine 80 ep)
+    v2_entries = [
+        ("Base (v2)", _load_imp("base_v2_composite_ema_s1234", "selected"), _load_imp("base_v2_composite_ema_s1234", "selected_tta4x")),
+        ("Base+HAM (v2)", _load_imp("ham_v2_composite_ema_s1234", "selected"), _load_imp("ham_v2_composite_ema_s1234", "selected_tta4x")),
+        ("Base+DCF (v2, orig DCF)", _load_imp("dcf_v2_composite_ema_s1234", "selected"), _load_imp("dcf_v2_composite_ema_s1234", "selected_tta4x")),
+        ("Base+HAM+DCF (v2, orig DCF)", _load_imp("ham_dcf_v2_composite_ema_s1234", "selected"), _load_imp("ham_dcf_v2_composite_ema_s1234", "selected_tta4x")),
+    ]
+    v2_rows = []
+    for label, sel_m, tta_m in v2_entries:
+        v2_rows.append([
+            label,
+            f"{sel_m['psnr_db']:.3f}",
+            f"{sel_m['ssim']:.4f}",
+            f"{sel_m['nmse']:.4f}",
+            f"{tta_m['psnr_db']:.3f}",
+            f"{tta_m['ssim']:.4f}",
+        ])
+    render_table_png(
+        "表 5b · 复合损失 + EMA 改进配方（80 ep，Whole-Volume 3D，诊断原版 DCF 瓶颈）",
+        ["Method", "PSNR↑", "SSIM↑", "NMSE↓", "PSNR↑ (TTA4×)", "SSIM↑ (TTA4×)"],
+        v2_rows,
+        {(1, 1), (1, 2), (1, 3), (1, 4), (1, 5)},
+        OUT_DIR / "table5b_pet_v2_composite_ema_whole_volume.png",
+        col_widths=[2.7, 1.15, 1.15, 1.15, 1.45, 1.45],
     )
 
     # 2) Table 6: Shared Full Workflow Whole-Volume 3D (Directly fills all pending cells in User Image 3!)
@@ -274,6 +316,9 @@ def main():
         "metrics_py_sha256": data["metrics_py_sha256"],
         "table5_single_model_e50": [
             {"method": m, "psnr_db": p, "ssim": s, "nmse": n} for m, p, s, n in t5_rows_data
+        ],
+        "table5b_v2_composite_ema": [
+            {"method": label, "selected": sel_m, "selected_tta4x": tta_m} for label, sel_m, tta_m in v2_entries
         ],
         "table6_shared_full_workflow": [
             {"method": m, "psnr_db": p, "ssim": s, "nmse": n, "ptt_mean": ptt} for m, p, s, n, ptt in t6_shared_data

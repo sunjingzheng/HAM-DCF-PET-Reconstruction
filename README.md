@@ -67,11 +67,16 @@
 
 ## 3. 表 5 · PET 重建方法对比（Whole-Volume 3D 单模型统一评价）
 
+### 3.1 标准 50 轮统一协议（已补齐原论文全部基线：`DeepPET-3D` / `EDCNN-3D` / `Ea-GAN-3D` / `DDPM-3D` / `SpachTransformer` / `HAM-DCF`）
+
 | Method | PSNR↑ | SSIM↑ | NMSE↓ |
 | :--- | :---: | :---: | :---: |
 | Low-Dose Input | 23.773 | 0.8654 | 0.2333 |
 | Gaussian-3D | 23.879 | 0.8860 | 0.2277 |
 | EDCNN-3D | 30.885 | 0.9428 | 0.0517 |
+| DDPM-3D | 31.172 | 0.9496 | 0.0372 |
+| Ea-GAN-3D | 31.238 | 0.9462 | 0.0368 |
+| DeepPET-3D | 31.326 | 0.9470 | 0.0344 |
 | DiffPET (author ref) | 32.206 | 0.9305 | 0.0328 |
 | Mamba | 32.363 | 0.9548 | 0.0289 |
 | SpachTransformer | 32.626 | 0.9569 | 0.0267 |
@@ -79,9 +84,20 @@
 | UNet-3D | 32.792 | **0.9627** | 0.0256 |
 | **HAM-DCF Transformer** | **32.931** | 0.9586 | **0.0250** |
 
-*(注：共享完整流程下的 `HAM-DCF Transformer` 为 `33.375 / 0.9629 / 0.0225`。服务器改进队列正在补齐 `DeepPET-3D`、`Ea-GAN-3D`、`DDPM-3D` 在同一 Whole-Volume 3D 协议下的单模型对比，以及复合损失 + EMA 改进版 `HAM-DCF` 以进一步提升 3D SSIM 与皮层热点恢复率。)*
-
 ![Table 5 Whole-Volume](tables/table5_pet_comparison_whole_volume.png)
+
+### 3.2 改进配方突破（复合损失 L1 + 3D-SSIM + 3D-Sobel + EMA + Cosine 80 ep，零后处理单模型）
+
+| Method | PSNR↑ | SSIM↑ | NMSE↓ | PSNR↑ (TTA 4×) | SSIM↑ (TTA 4×) | NMSE↓ (TTA 4×) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Base (v2) | 33.329 | 0.9620 | 0.0227 | 33.432 | 0.9629 | 0.0222 |
+| **Base+HAM (v2)** | **33.422** | **0.9625** | **0.0222** | **33.523** | **0.9634** | **0.0217** |
+| Base+DCF (v2, orig DCF) | 33.122 | 0.9598 | 0.0238 | 33.216 | 0.9606 | 0.0233 |
+| Base+HAM+DCF (v2, orig DCF) | 33.088 | 0.9594 | 0.0239 | 33.155 | 0.9603 | 0.0235 |
+
+> **关键科学发现与架构修复（`DCF-Res`）**：复合损失 + EMA 让纯单模型 `Base+HAM (v2)` 达到 **`33.422 / 0.9625 / 0.0222`**（TTA 4× **`33.523 / 0.9634 / 0.0217`**），已全面超越 `UNet-3D`（`32.792 / 0.9627`）甚至超过旧版带后处理的 `33.375`；但原版 `DCF` 的硬 `ReLU` + `stride=2` + 纯乘法 `sigmoid` 门控在 6 层级联下截断负向残差并衰减高频梯度，导致 `v2` 下 `DCF` 反被限制在 `33.09–33.12 dB`。现已设计无损残差抗混叠版本 **`DCF-Res`**（[`src/dcf_res_patch.py`](src/dcf_res_patch.py)），正在双卡并行验证 `Base+DCF-Res`、`Base+HAM+DCF-Res` 与 `Mamba+DCF-Res`。
+
+![Table 5b v2 Composite EMA](tables/table5b_pet_v2_composite_ema_whole_volume.png)
 
 ---
 

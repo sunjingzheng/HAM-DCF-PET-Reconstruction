@@ -53,6 +53,7 @@ for p in [
 
 from pet_baselines_ext import PatchDiscriminator3D, Sobel3D, build_extended_baseline
 from pet_losses import PETCompositeLoss
+from dcf_res_patch import upgrade_model_dcf_to_res
 
 
 def seed_everything(seed: int):
@@ -126,6 +127,14 @@ class PETHalfDataset(Dataset):
 def build_model(arch: str, seed: int, initialize_matched: bool = True) -> nn.Module:
     if arch in ("deeppet3d", "eagan3d", "ddpm3d", "unet3d"):
         return build_extended_baseline(arch)
+    if arch in ("dcf_res", "ham_dcf_res", "mamba_dcf_res"):
+        import train_151_arm as t151
+        base_arch = arch.replace("_res", "")
+        cfg = t151.build_cfg(base_arch, seed)
+        model = t151.build_net(base_arch, cfg, initialize=initialize_matched)
+        n_rep = upgrade_model_dcf_to_res(model)
+        print(f"[DCF-Res] Upgraded {n_rep} DCF stages in {base_arch} -> {arch}", flush=True)
+        return model
     if arch in ("base", "ham", "dcf", "ham_dcf", "mamba", "mamba_dcf", "edcnn3d"):
         import train_151_arm as t151
         cfg = t151.build_cfg(arch, seed)
@@ -260,6 +269,7 @@ def main():
     ap.add_argument("--arch", required=True, choices=[
         "deeppet3d", "eagan3d", "ddpm3d", "unet3d", "edcnn3d",
         "base", "ham", "dcf", "ham_dcf", "mamba", "mamba_dcf",
+        "dcf_res", "ham_dcf_res", "mamba_dcf_res",
     ])
     ap.add_argument("--run-name", required=True)
     ap.add_argument("--out-root", type=Path, default=CAMPUS / "pet_improve_20261211")
