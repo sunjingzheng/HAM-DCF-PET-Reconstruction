@@ -1,0 +1,14 @@
+arch,method,parameters_M,flops_volume_G,infer_gpu_mem_MiB,train_gpu_mem_MiB,time_per_volume_ms_mean,time_per_volume_ms_sd,time_per_epoch_s_mean,time_per_epoch_s_sd
+base,Base (SpachTransformer),18.203,2651.67,1720.9,14174.3,438.9,0.2,185.8,0.6
+ham,Base+HAM,18.451,2911.23,2779.2,17670.5,739.9,0.1,298.5,0.6
+dcf,Base+DCF (orig),18.223,2689.72,1872.4,11819.3,446.8,0.8,173.9,0.4
+ham_dcf,Base+HAM+DCF (orig),18.471,2949.28,2778.5,15313.2,747.8,0.2,287.0,0.6
+dcf_res,Base+DCF-Res,18.223,2778.51,1872.5,14318.1,457.5,0.7,189.6,0.5
+ham_dcf_res,Base+HAM+DCF-Res,18.471,3038.07,2779.6,17809.9,758.8,1.1,302.8,0.5
+mamba,Mamba,17.567,2719.48,2771.7,13289.6,620.3,0.7,222.0,0.6
+mamba_dcf_res,Mamba+DCF-Res,17.587,2846.31,2765.3,13433.9,636.5,1.0,224.8,0.7
+edcnn3d,EDCNN-3D,0.135,564.26,2529.1,4251.3,120.6,0.0,256.6,3.4
+deeppet3d,DeepPET-3D,8.798,913.22,704.1,2256.2,139.9,0.1,27.3,0.4
+eagan3d,Ea-GAN-3D,4.945,804.29,754.7,2287.2,143.3,0.2,47.9,0.6
+ddpm3d,DDPM-3D (DDIM-20),5.013,15909.84,746.5,2263.1,2846.0,0.3,31.1,0.2
+unet3d,UNet-3D,8.785,1406.74,952.0,3006.8,187.0,0.5,79.1,12.2

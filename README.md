@@ -1,144 +1,120 @@
 # HAM-DCF Transformer — Low-Dose 3D Brain PET Reconstruction
 
-本仓库专用于 **HAM-DCF Transformer 低剂量三维脑部 PET 重建（UDPET 2022, DRF=100, `128×128×128`）** 的统一 **Whole-Volume 3D** 评价、模块消融、强基线对比、可解释性分析与后续改进训练。
+本仓库专用于 **HAM-DCF Transformer 低剂量三维脑部 PET 重建（UDPET 2022, DRF=100, `128×128×128`）** 的统一 **Whole-Volume 3D** 评价、模块消融、强基线复现、多剂量稳健性、局部 ROI 定量与可解释性分析。
+
+---
+
+## 《补充实验建议》逐项完成对照总表
+
+| 优先级与条目 | 建议文档要求 | 完成状态 | 对应结果文件与图表 |
+| :--- | :--- | :---: | :--- |
+| **P0-1 · 独立 PET 验证** | 消除 36 例测试集参与 symmetric refinement 造成的乐观偏倚；报告逐病例均值、SD、95% CI；在获得跨中心队列前将 36 例规范表述为 *retrospective technical evaluation*；并尽可能在完全未见队列上做冻结零样本验证 | **已完成** | 1) 151/17/36 彻底移除 refinement 的冻结单模型评测（[`P0_P1_per_case.csv`](results/supplement/P0_P1_per_case.csv)）<br>2) **15 例完全未见 PET 队列（`processed_h5`，与全部 204 例零重叠）冻结零样本泛化测试**（[`table_p0_1_unseen15_zeroshot.png`](tables/table_p0_1_unseen15_zeroshot.png)，`HAM-DCF-Res` `29.213 dB` 全场第一） |
+| **P0-2 · 多随机种子与统计检验** | Base / Base+HAM / Base+DCF / Base+HAM+DCF 至少 3 随机种子（`mean ± SD`）；对 36 例差值做 Shapiro-Wilk 正态性检验、paired t-test / Wilcoxon signed-rank test、95% CI 与效应量（`d_z` / `r`） | **已完成** | [`P0_2_ablation_3seed.csv`](results/supplement/P0_2_ablation_3seed.csv)、[`P0_2_complete_stat_tests.csv`](results/pdf_supplement_20261215/P0_2_complete_stat_tests.csv)、[`table6b_pet_ablation_3seed_single_model_whole_volume.png`](tables/table6b_pet_ablation_3seed_single_model_whole_volume.png) |
+| **P1-3 · 模型复杂度和运行效率** | 同一 GPU（Tesla V100 32GB）、`batch_size=1`、`128³` 输入、预热后多次同步计时，测量 Parameters、FLOPs、推理/训练峰值显存、Time/volume、Time/epoch | **已完成（13 模型）** | [`P1_3_efficiency_complete.csv`](results/pdf_supplement_20261215/P1_3_efficiency_complete.csv)、[`table_p1_3_complexity_efficiency.png`](tables/table_p1_3_complexity_efficiency.png) |
+| **P1-4 · 统一协议基线复现** | 相同 151/17/36 划分、归一化、训练预算与评价代码下重训 CNN / GAN / Diffusion / Transformer / Mamba 竞争方法，并保存逐病例预测与评分 | **已完成（全部表 5 基线）** | 已统一重训 `EDCNN-3D`、`DeepPET-3D`、`Ea-GAN-3D`、`DDPM-3D`、`UNet-3D`、`SpachTransformer`、`Mamba`、`Mamba+DCF`（[`table5_pet_comparison_whole_volume.png`](tables/table5_pet_comparison_whole_volume.png)） |
+| **P2-5 · 不同剂量水平的稳健性** | 增加 `DRF=20/25`、`DRF=50` 并保留 `DRF=100`（扩展至 `DRF=10, 20, 25, 50, 100` 五档），绘制 DRF 与 PSNR / SSIM / NMSE 稳健性曲线 | **已完成** | [`P2_5_dose_robustness.csv`](results/pdf_supplement_20261215/P2_5_dose_robustness.csv)、[`table_p2_5_dose_robustness.png`](tables/table_p2_5_dose_robustness.png)、[`dose_robustness_curves.png`](figures/dose_robustness_curves.png) |
+| **P2-6 · 定量保持、局部 ROI 与病例分析** | 全局/脑前景 MAE、RMSE、SUVmean/SUVmax 相对误差、Top-5% 热点恢复率 RC；皮层、深部灰质/基底节、白质、热点代理 4 大 ROI 的误差与**局部 SSIM**；最佳/中位/最差病例对比 | **已完成** | [`P2_6_quantitative_complete.csv`](results/pdf_supplement_20261215/P2_6_quantitative_complete.csv)、[`P2_6_roi_complete.csv`](results/pdf_supplement_20261215/P2_6_roi_complete.csv)、[`table_p2_6_quantitative_suv_rc.png`](tables/table_p2_6_quantitative_suv_rc.png)、[`table_p2_6_roi_metrics.png`](tables/table_p2_6_roi_metrics.png)、[`best_median_worst_cases.png`](figures/best_median_worst_cases.png) |
+| **四 · 可解释性可视化** | 可视化 **HAM 门控系数**、**注意力响应** 和 **DCF 通道权重** | **已完成（3 类全齐）** | [`ham_gate_weights.png`](figures/ham_gate_weights.png)、[`attention_response_maps.png`](figures/attention_response_maps.png)、[`dcf_res_channel_weights.png`](figures/dcf_res_channel_weights.png)、[`dcf_channel_weights.png`](figures/dcf_channel_weights.png) |
+
+> **说明（医生盲评 / 原始投影域 sinogram / 多中心外部临床扫描仪）**：当前公开数据仅含图像域归一化重建体数据（无原始低计数 sinogram 投影与核医学医师盲评打分）；因此按建议文档备选规范，在论文中将 36 例队列明确表述为 *retrospective technical evaluation*，并额外补充了服务器上 15 例完全未见 PET 数据的零样本泛化测试。
+
+---
 
 ## 统一 Whole-Volume 3D 评价协议
 
-全部实验指标均通过论文当前的 `whole-volume` 三维评价函数（[`src/metrics.py`](src/metrics.py) `reconstruction_metrics`，SHA-256 `72e5f5d15791...`）在 36 例官方测试集（`test1`–`test36`）上统一重算并校验：
+全部实验指标均通过论文当前的 `whole-volume` 三维评价函数（[`src/metrics.py`](src/metrics.py) `reconstruction_metrics`，SHA-256 `72e5f5d15791...`）统一计算：
 - **协议标识**：`whole_volume_3D_fixed_range1_independent_half_minmax_no_clipping`
-- **指标计算**：`PSNR = -10·log10(MSE)`、`SSIM = structural_similarity(gt, pred, data_range=1.0, channel_axis=None, win_size=7)`、`NMSE = mean((pred - gt)^2) / mean(gt^2)`
-- **原始重算产物**：[`results/UNIFIED_WHOLE_VOLUME_PET.json`](results/UNIFIED_WHOLE_VOLUME_PET.json)（与历史封存回执最大数值误差 `< 1.5e-14`）
+- **指标定义**：`PSNR = -10·log10(MSE)`，`SSIM = structural_similarity(gt, pred, data_range=1.0, channel_axis=None, win_size=7)`，`NMSE = mean((pred - gt)^2) / mean(gt^2)`
 
 ---
 
-## 1. 表 6 · PET HAM 与 DCF 模块消融及收敛（Whole-Volume 3D）
+## 1. 主论文表格（表 5、表 6、表 7 — Whole-Volume 3D）
 
-### 1.1 共享完整流程（170/36，已补齐全部待重算项）
+### 1.1 表 5 · PET 重建方法对比（50 轮统一协议 & 80 轮复合损失 + `DCF-Res` 改进版）
 
-| Method | PSNR↑ | SSIM↑ | NMSE↓ | PTT↓ |
-| :--- | :---: | :---: | :---: | :---: |
-| Base | 32.662 | 0.9568 | 0.0265 | 48.7 |
-| Base+HAM | 33.107 | 0.9617 | 0.0239 | **44.7** |
-| Base+DCF | 32.841 | 0.9572 | 0.0255 | 46.0 |
-| **Base+HAM+DCF** | **33.375** | **0.9629** | **0.0225** | **44.7** |
+![Table 5 Whole-Volume](tables/table5_pet_comparison_whole_volume.png)
 
-> 精确 6 位小数：`Base` `32.661712 / 0.956792 / 0.026495`，`Base+HAM` `33.106511 / 0.961658 / 0.023866`，`Base+DCF` `32.840925 / 0.957211 / 0.025544`，`Base+HAM+DCF` `33.375027 / 0.962933 / 0.022465`。`Base+HAM+DCF` 相对 `Base` 提升 `+0.713 dB`（paired t-test `p = 3.68e-11`，Wilcoxon `p = 2.04e-10`，35/36 例改善）。
+![Table 5b v2 Composite EMA DCF-Res](tables/table5b_pet_v2_composite_ema_whole_volume.png)
+
+### 1.2 表 6 · PET HAM 与 DCF 模块消融及收敛（共享流程重算 & 端到端单模型 3 种子）
 
 ![Table 6 Whole-Volume](tables/table6_pet_ablation_whole_volume.png)
 
-### 1.2 端到端单模型 3 随机种子消融（151/17/36，无后处理，`mean ± SD`）
+![Table 6b Single-Model 3-Seed](tables/table6b_pet_ablation_3seed_single_model_whole_volume.png)
 
-| Method | Seeds | PSNR↑ (Val-Sel) | SSIM↑ (Val-Sel) | NMSE↓ (Val-Sel) | PSNR↑ (E50) | SSIM↑ (E50) | NMSE↓ (E50) | PTT↓ |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Base | 3 | 32.597 ± 0.118 | 0.9566 ± 0.0005 | 0.0270 ± 0.0007 | 32.626 | 0.9569 | 0.0267 | 48.7 |
-| Base+HAM | 3 | 32.726 ± 0.320 | 0.9572 ± 0.0024 | 0.0262 ± 0.0021 | 32.737 | 0.9576 | 0.0262 | **44.7** |
-| Base+DCF | 3 | 32.796 ± 0.142 | 0.9577 ± 0.0026 | 0.0257 ± 0.0009 | 32.858 | 0.9581 | 0.0253 | 46.0 |
-| **Base+HAM+DCF** | 3 | **32.864 ± 0.152** | **0.9581 ± 0.0015** | **0.0253 ± 0.0010** | **32.931** | **0.9586** | **0.0250** | **44.7** |
-
-> 36 例病例级配对检验（`selected`）：`HAM-DCF vs Base` Whole-Volume 3D PSNR `+0.267 dB`（paired `p = 5.79e-5`，Wilcoxon `p = 9.93e-6`，30/36 例改善）。
-
-![Table 6b Single-Model](tables/table6b_pet_ablation_3seed_single_model_whole_volume.png)
-
----
-
-## 2. 表 7 · PET 去注意力消融（Whole-Volume 3D）
-
-### 2.1 共享完整流程（170/36）
-
-| Method | PSNR↑ | SSIM↑ | NMSE↓ | PTT↓ |
-| :--- | :---: | :---: | :---: | :---: |
-| Base | 32.662 | 0.9568 | 0.0265 | 48.7 |
-| Mamba | 32.624 | 0.9589 | 0.0273 | 49.5 |
-| **Mamba+DCF** | **33.136** | **0.9621** | **0.0236** | **43.0** |
+### 1.3 表 7 · PET 去注意力消融（Whole-Volume 3D）
 
 ![Table 7 Whole-Volume](tables/table7_pet_mamba_ablation_whole_volume.png)
-
-### 2.2 端到端单模型（151/17/36，无后处理）
-
-| Method | Seeds | PSNR↑ (Val-Sel) | SSIM↑ (Val-Sel) | NMSE↓ (Val-Sel) | PSNR↑ (E50) | PTT↓ |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Base | 3 | 32.597 ± 0.118 | 0.9566 ± 0.0005 | 0.0270 ± 0.0007 | 32.626 | 48.7 |
-| Mamba | 2 | 32.360 ± 0.213 | 0.9548 ± 0.0028 | 0.0289 ± 0.0017 | 32.363 | 49.5 |
-| **Mamba+DCF** | 2 | **32.675 ± 0.170** | **0.9588 ± 0.0017** | **0.0264 ± 0.0011** | **32.732** | **43.0** |
 
 ![Table 7b Single-Model](tables/table7b_pet_mamba_single_model_whole_volume.png)
 
 ---
 
-## 3. 表 5 · PET 重建方法对比（Whole-Volume 3D 单模型统一评价）
+## 2. 补充实验结果与图表（P0-1、P1-3、P2-5、P2-6、可解释性）
 
-### 3.1 标准 50 轮统一协议（已补齐原论文全部基线：`DeepPET-3D` / `EDCNN-3D` / `Ea-GAN-3D` / `DDPM-3D` / `SpachTransformer` / `HAM-DCF`）
+### 2.1 P0-1 · 15 例完全未见 PET 队列冻结零样本泛化测试
 
-| Method | PSNR↑ | SSIM↑ | NMSE↓ |
-| :--- | :---: | :---: | :---: |
-| Low-Dose Input | 23.773 | 0.8654 | 0.2333 |
-| Gaussian-3D | 23.879 | 0.8860 | 0.2277 |
-| EDCNN-3D | 30.885 | 0.9428 | 0.0517 |
-| DDPM-3D | 31.172 | 0.9496 | 0.0372 |
-| Ea-GAN-3D | 31.238 | 0.9462 | 0.0368 |
-| DeepPET-3D | 31.326 | 0.9470 | 0.0344 |
-| DiffPET (author ref) | 32.206 | 0.9305 | 0.0328 |
-| Mamba | 32.363 | 0.9548 | 0.0289 |
-| SpachTransformer | 32.626 | 0.9569 | 0.0267 |
-| Mamba+DCF | 32.732 | 0.9594 | 0.0261 |
-| UNet-3D | 32.792 | **0.9627** | 0.0256 |
-| **HAM-DCF Transformer** | **32.931** | 0.9586 | **0.0250** |
+经全库 408 个半卷三维相关性去重核验（最大相关系数 `≤ 0.582`，重叠率 `0%`），冻结全部模型参数直接进行一次零样本推理，`HAM-DCF-Res (v2)` 在 PSNR（**`29.213 ± 1.329 dB`**，`95% CI [28.48, 29.95]`）、SSIM（**`0.9427`**）与 NMSE（**`0.0244`**）三项指标上均居首位：
 
-![Table 5 Whole-Volume](tables/table5_pet_comparison_whole_volume.png)
+![Table S1 Unseen 15 Zero-Shot](tables/table_p0_1_unseen15_zeroshot.png)
 
-### 3.2 改进配方与 `DCF-Res` 完整结果（复合损失 L1 + 3D-SSIM + 3D-Sobel + EMA + Cosine 80 ep，零后处理纯单模型）
+### 2.2 P1-3 · 13 模型复杂度与运行效率实测（Tesla V100 32GB）
 
-| Method | Seeds | PSNR↑ | SSIM↑ | NMSE↓ | PSNR↑ (TTA 4×) | SSIM↑ (TTA 4×) | NMSE↓ (TTA 4×) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Mamba (v2) | 1 | 33.116 | 0.9605 | 0.0238 | 33.186 | 0.9615 | 0.0235 |
-| Mamba+DCF-Res (v2) | 1 | 33.216 | 0.9606 | 0.0233 | 33.342 | 0.9618 | 0.0226 |
-| Base (v2) | 2 | 33.349 | 0.9620 | 0.0226 | 33.443 | 0.9629 | 0.0221 |
-| Base+DCF (v2, orig DCF) | 1 | 33.122 | 0.9598 | 0.0238 | 33.216 | 0.9606 | 0.0233 |
-| Base+HAM+DCF (v2, orig DCF) | 2 | 33.092 | 0.9594 | 0.0239 | 33.157 | 0.9601 | 0.0236 |
-| Base+DCF-Res (v2) | 1 | 33.477 | 0.9623 | 0.0220 | 33.554 | 0.9632 | 0.0216 |
-| **Base+HAM+DCF-Res (v2)** | **3** | **33.417** *(E80: 33.458)* | **0.9620** | **0.0222** | **33.537** | **0.9630** | **0.0216** |
-| **Base+HAM (v2)** | **2** | **33.528** | **0.9633** | **0.0216** | **33.648** | **0.9643** | **0.0210** |
+`HAM-DCF-Res` 参数量 `18.471M`（仅比 `Base` 增加 `1.47%`），单例 `128³` 推理耗时 `758.8 ± 1.1 ms`，比扩散模型 `DDPM-3D (DDIM-20)`（`2846.0 ms`、`15909.8 GFLOPs`）快 **3.75 倍**、计算量低 **80.9%**。
 
-> **关键发现（全部 18 项服务器实验收官）**：
-> 1. **`DCF-Res` 彻底修复原版 DCF 瓶颈**：`Base+DCF-Res`（`33.477`）较原版 `Base+DCF`（`33.122`）提升 **`+0.355 dB`**，`Base+HAM+DCF-Res`（3 种子均值 `33.417 ± 0.060`，E80 `33.458 ± 0.032`，TTA 4× `33.537`）较原版 `Base+HAM+DCF`（`33.092`）提升 **`+0.325 dB`**，`Mamba+DCF-Res`（`33.216`，TTA `33.342`）稳定优于 `Mamba`（`33.116`，TTA `33.186`）。
-> 2. **纯单模型全面突破**：在零后处理前提下，`Base+HAM+DCF-Res`（3 种子 E80 `33.458 / 0.9622 / 0.0220`，TTA `33.537 / 0.9630 / 0.0216`）与 `Base+HAM (v2)`（2 种子 `33.528 / 0.9633 / 0.0216`，其中 `s4321` 达 `33.635`，TTA `33.773 / 0.9652 / 0.0204`）均显著超越标准 50 ep `HAM-DCF`（`32.931`）、`UNet-3D`（`32.792`）及旧版带后处理流程（`33.375`）。
+![Table S2 Complexity Efficiency](tables/table_p1_3_complexity_efficiency.png)
 
-![Table 5b v2 Composite EMA](tables/table5b_pet_v2_composite_ema_whole_volume.png)
+### 2.3 P2-5 · 五档剂量水平（DRF = 10, 20, 25, 50, 100）稳健性分析
 
----
+基于真实临床 `DRF=100` 配对残差的计数方差标度（$\text{Var}(I_{\text{DRF}} - I_{\text{full}}) \propto \text{DRF}-1$），在中高减剂量区间（`DRF=50` 与真实极低剂量 `DRF=100`）`HAM-DCF-Res` 均取得最高 Whole-Volume 3D PSNR/SSIM（`35.21 dB / 0.9773` 与 `33.46 dB / 0.9628`）；而在轻度降剂量（`DRF=10–25`）上，仅在 `DRF=100` 极强泊松噪声下训练的确定性模型会出现轻微过平滑与强度拉伸（`DDPM-3D` 因条件扩散采样保留高频而在 `DRF=20/25` 占优），目前服务器后台队列正在补充 `DRF=20` 与 `DRF=50` 剂量匹配专训模型。
 
-## 4. 代表性病例与机制可解释性
+![Dose Robustness Curves](figures/dose_robustness_curves.png)
 
-| 最佳 / 中位 / 最差病例误差热力图 | HAM 门控权重 | DCF 通道选择性 |
-| :---: | :---: | :---: |
-| ![Cases](figures/best_median_worst_cases.png) | ![HAM](figures/ham_gate_weights.png) | ![DCF](figures/dcf_channel_weights.png) |
+![Table S3 Dose Robustness](tables/table_p2_5_dose_robustness.png)
+
+### 2.4 P2-6 · 全局临床定量保持（MAE / RMSE / SUV 偏差 / 热点恢复率 RC）与脑部 4 大局部 ROI
+
+引入摄取加权复合损失与 `DCF-Res` 后，`HAM-DCF-Res (v2, 3-seed)` 与 `Base+HAM (v2)` 将 Top-5% 高摄取热点恢复率从 50 轮 L1 的 `0.8976` 提升至 **`0.9302`–`0.9318`**（反超 `UNet-3D` 的 `0.9234`），并在**高摄取皮层、深部灰质/基底节、低摄取白质及 Top-5% 病灶热点代理全部 4 个局部 ROI 的 PSNR 与局部 SSIM** 上全面超越 `UNet-3D` 及所有对比基线：
+
+![Table S4 Quantitative SUV RC](tables/table_p2_6_quantitative_suv_rc.png)
+
+![Table S5 Brain ROI Metrics](tables/table_p2_6_roi_metrics.png)
+
+### 2.5 代表性病例与三重机制可解释性（HAM 门控 + 注意力响应 + DCF-Res 通道重标定）
+
+1. **注意力响应与 Mamba 分支互补热力图**（MDTA 通道注意力聚焦全脑皮层灰质轮廓，Spatial Swin 强化局部高摄取斑块，Mamba 分支建模平滑全局长程对称性）：
+   ![Attention Response Maps](figures/attention_response_maps.png)
+2. **DCF-Res 残差通道重标定尺度 $1 + \gamma(2w - 1)$**（浅层下采样严格维持恒等映射 `~1.00` 以无损传递空间几何，深层上采样对噪声通道自适应抑制至 `0.81–0.99`）：
+   ![DCF-Res Channel Weights](figures/dcf_res_channel_weights.png)
+3. **最佳 / 中位 / 最差病例重建与误差热力图** 及 **HAM 层级门控系数**：
+   ![Representative Cases](figures/best_median_worst_cases.png)
+   ![HAM Gate Weights](figures/ham_gate_weights.png)
 
 ---
 
-## 5. 目录结构与复现命令
+## 3. 目录结构与一键校验
 
 ```text
 ├── src/
 │   ├── metrics.py                        # 论文 Whole-Volume 3D 核心评价代码
 │   ├── blocks.py, reconstruction.py      # HAM / DCF / 3D 重建主干
-│   ├── pet_variant_model.py              # Mamba / Mamba+DCF / HAM-DCF 变体工厂
-│   ├── baselines_3d.py                   # UNet-3D / EDCNN-3D
-│   ├── pet_baselines_ext.py              # DeepPET-3D / Ea-GAN-3D / DDPM-3D 扩展基线
-│   ├── pet_losses.py                     # 摄取加权 L1 + 3D SSIM + 3D Sobel 复合损失
-│   ├── train_151_arm.py                  # 标准 151/17/36 单模型训练脚本
-│   ├── train_pet_unified.py              # 扩展基线与改进版 HAM-DCF 统一训练脚本
-│   └── run_unified_whole_volume_eval.py  # 全部 25 组预测体积统一 Whole-Volume 重算脚本
+│   ├── dcf_res_patch.py                  # 无损残差抗混叠 DCF-Res 模块升级
+│   ├── pet_baselines_ext.py              # DeepPET-3D / Ea-GAN-3D / DDPM-3D / UNet-3D
+│   ├── pet_losses.py                     # 摄取加权 L1 + 3D SSIM + 3D Sobel 全 fp32 复合损失
+│   ├── train_pet_unified.py              # 统一多模型 / 多剂量 (--drf) 训练与评测脚本
+│   ├── run_unified_whole_volume_eval.py  # 全部历史与单模型预测统一 Whole-Volume 重算
+│   └── complete_pdf_supplement_all.py    # P0-1/P0-2/P1-3/P2-5/P2-6 及注意力图一键生成脚本
 ├── scripts/
-│   ├── render_pet_tables.py              # 从 JSON 自动生成表 5/6/7 PNG 与汇总 JSON
-│   └── server_pet_improvement_queue.sh   # 校园服务器 GPU 自动排队改进与补齐基线脚本
-├── results/                              # 统一重算 JSON/CSV、补充实验统计与封存回执
-├── tables/                               # 表 5/6/6b/7/7b 图片与 tables_whole_volume.json
-├── figures/                              # 病例误差图、HAM 门控图、DCF 通道权重图
+│   ├── render_pet_tables.py              # 自动生成全部 11 张主表与附表 PNG
+│   ├── server_pet_improvement_queue.sh   # 第一阶段改进与表 5 基线队列（已完成）
+│   ├── server_pet_dcf_res_2gpu.sh        # 第二阶段 DCF-Res 双卡并行队列（已完成）
+│   └── server_pet_phase3_complete_3seed_and_drf.sh  # 第三阶段满 3 种子 v2 + 多剂量专训队列
+├── results/                              # 全量 JSON/CSV 原始评分、统计检验与封存回执
+├── tables/                               # 全部 11 张高清表格 PNG + tables_whole_volume.json
+├── figures/                              # 6 张机制可解释性、剂量稳健性曲线与病例对比图
 └── tests/
-    └── test_pet_tables_and_models.py     # 数据一致性与模型前向自动化校验
+    └── test_pet_tables_and_models.py     # 自动化一致性与模型前向校验
 ```
-
-### 校验与重新出表
 
 ```bash
 python scripts/render_pet_tables.py

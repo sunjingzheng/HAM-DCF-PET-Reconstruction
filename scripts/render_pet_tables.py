@@ -1,6 +1,7 @@
 """Render clean publication-ready PNG tables and machine-readable JSON from UNIFIED_WHOLE_VOLUME_PET.json."""
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -352,7 +353,151 @@ def main():
         },
     }
     (OUT_DIR / "tables_whole_volume.json").write_text(json.dumps(tables_json, indent=2) + "\n", encoding="utf-8")
-    print(f"\nGenerated 5 PNG tables + tables_whole_volume.json in {OUT_DIR}")
+
+    # ------------------------------------------------------------------
+    # Render Supplement Tables (P0-1, P1-3, P2-5, P2-6) from pdf_supplement_20261215
+    # ------------------------------------------------------------------
+    sup_dir = REPO / "results/pdf_supplement_20261215"
+    if (sup_dir / "PDF_SUPPLEMENT_COMPLETE.json").exists():
+        sup = json.loads((sup_dir / "PDF_SUPPLEMENT_COMPLETE.json").read_text(encoding="utf-8"))
+
+        # S1: P0-1 Unseen-15 Zero-Shot PET Cohort
+        u15 = sup["p0_1_unseen15_zeroshot"]
+        u15_rows = [
+            [
+                r["method"],
+                f"{r['psnr_mean']:.3f} ± {r['psnr_sd']:.3f}",
+                f"[{r['psnr_ci95_lo']:.2f}, {r['psnr_ci95_hi']:.2f}]",
+                f"{r['ssim_mean']:.4f}",
+                f"{r['nmse_mean']:.4f}",
+            ]
+            for r in u15
+        ]
+        bp = max(range(len(u15)), key=lambda i: u15[i]["psnr_mean"])
+        bs = max(range(len(u15)), key=lambda i: u15[i]["ssim_mean"])
+        bn = min(range(len(u15)), key=lambda i: u15[i]["nmse_mean"])
+        render_table_png(
+            "表 S1 · 15 例完全未见 PET 队列冻结零样本泛化测试（P0-1，Whole-Volume 3D）",
+            ["Method", "PSNR↑ (mean ± SD)", "95% CI (dB)", "SSIM↑", "NMSE↓"],
+            u15_rows,
+            {(bp, 1), (bp, 2), (bs, 3), (bn, 4)},
+            OUT_DIR / "table_p0_1_unseen15_zeroshot.png",
+            col_widths=[2.95, 1.85, 1.70, 1.15, 1.15],
+        )
+
+        # S2: P1-3 Complete 13-Model Complexity & Runtime Efficiency
+        eff = sup["p1_3_efficiency"]
+        eff_rows = [
+            [
+                r["method"],
+                f"{r['parameters_M']:.3f}M",
+                f"{r['flops_volume_G']:.1f}G",
+                f"{r['infer_gpu_mem_MiB']:.0f} / {r['train_gpu_mem_MiB']:.0f}",
+                f"{r['time_per_volume_ms_mean']:.1f} ± {r['time_per_volume_ms_sd']:.1f}",
+                f"{r['time_per_epoch_s_mean']:.1f}s" if r["time_per_epoch_s_mean"] is not None else "—",
+            ]
+            for r in eff
+        ]
+        render_table_png(
+            "表 S2 · 模型复杂度与运行效率实测（P1-3，Tesla V100 32GB，batch=1，128³）",
+            ["Method", "Parameters", "FLOPs/vol", "Mem Inf/Tr (MiB)", "Time/vol (ms)", "Time/epoch"],
+            eff_rows,
+            set(),
+            OUT_DIR / "table_p1_3_complexity_efficiency.png",
+            col_widths=[2.75, 1.25, 1.25, 1.85, 1.65, 1.20],
+        )
+
+        # S3: P2-5 Multi-Dose Robustness (DRF = 10, 20, 25, 50, 100)
+        dose = sup["p2_5_dose_robustness"]
+        methods_d = []
+        for r in dose:
+            if r["method"] not in methods_d:
+                methods_d.append(r["method"])
+        drf_list = [20, 25, 50, 100]
+        d_rows = []
+        d_mat = []
+        for m in methods_d:
+            row_cells = [m]
+            row_vals = []
+            for d in drf_list:
+                rec = next(x for x in dose if x["method"] == m and x["drf"] == d)
+                row_cells.append(f"{rec['psnr_db']:.2f} / {rec['ssim']:.4f}")
+                row_vals.append(rec["psnr_db"])
+            d_rows.append(row_cells)
+            d_mat.append(row_vals)
+        d_best = set()
+        # Highlight best among learned models (rows 1..)
+        for c_idx in range(len(drf_list)):
+            best_r = max(range(1, len(d_mat)), key=lambda r_i: d_mat[r_i][c_idx])
+            d_best.add((best_r, c_idx + 1))
+        render_table_png(
+            "表 S3 · 不同剂量水平稳健性对比（P2-5，DRF=100 冻结模型跨剂量 PSNR↑ / SSIM↑）",
+            ["Method", "DRF=20", "DRF=25", "DRF=50", "DRF=100 (Real)"],
+            d_rows,
+            d_best,
+            OUT_DIR / "table_p2_5_dose_robustness.png",
+            col_widths=[2.75, 1.70, 1.70, 1.70, 1.80],
+        )
+
+        # S4: P2-6 Global Quantitative & Clinical SUV / Hotspot RC
+        q_all = [r for r in sup["p2_6_quantitative"] if r["method"] != "Low-Dose Input"]
+        q_rows = [
+            [
+                r["method"],
+                f"{r['whole_mae']:.5f}",
+                f"{r['whole_rmse']:.5f}",
+                f"{r['brain_fg_mae']:.5f}",
+                f"{r['abs_rel_suvmean_pct']:.2f}%",
+                f"{r['abs_rel_suvmax_pct']:.2f}%",
+                f"{r['top5_hotspot_rc']:.4f}",
+            ]
+            for r in q_all
+        ]
+        q_best = {
+            (min(range(len(q_all)), key=lambda i: q_all[i]["whole_mae"]), 1),
+            (min(range(len(q_all)), key=lambda i: q_all[i]["whole_rmse"]), 2),
+            (min(range(len(q_all)), key=lambda i: q_all[i]["brain_fg_mae"]), 3),
+            (min(range(len(q_all)), key=lambda i: q_all[i]["abs_rel_suvmean_pct"]), 4),
+            (min(range(len(q_all)), key=lambda i: q_all[i]["abs_rel_suvmax_pct"]), 5),
+            (min(range(len(q_all)), key=lambda i: abs(1.0 - q_all[i]["top5_hotspot_rc"])), 6),
+        }
+        render_table_png(
+            "表 S4 · PET 全局定量保持、相对 SUV 偏差与高摄取热点恢复率（P2-6）",
+            ["Method", "Whole MAE↓", "Whole RMSE↓", "Brain MAE↓", "SUVmean Err↓", "SUVmax Err↓", "Top-5% RC (→1)"],
+            q_rows,
+            q_best,
+            OUT_DIR / "table_p2_6_quantitative_suv_rc.png",
+            col_widths=[2.95, 1.30, 1.35, 1.30, 1.45, 1.40, 1.55],
+        )
+
+        # S5: P2-6 Regional Brain ROIs (with PSNR + Local SSIM + NMSE)
+        r_all = [r for r in sup["p2_6_roi"] if r["method"] != "Low-Dose Input"]
+        r_rows = [
+            [
+                r["method"],
+                f"{r['cortex_high_psnr']:.2f} / {r['cortex_high_ssim']:.4f}",
+                f"{r['deep_gm_mid_psnr']:.2f} / {r['deep_gm_mid_ssim']:.4f}",
+                f"{r['white_matter_low_psnr']:.2f} / {r['white_matter_low_ssim']:.4f}",
+                f"{r['hotspot_top5_psnr']:.2f} / {r['hotspot_top5_ssim']:.4f}",
+            ]
+            for r in r_all
+        ]
+        r_best = {
+            (max(range(len(r_all)), key=lambda i: r_all[i]["cortex_high_psnr"]), 1),
+            (max(range(len(r_all)), key=lambda i: r_all[i]["deep_gm_mid_psnr"]), 2),
+            (max(range(len(r_all)), key=lambda i: r_all[i]["white_matter_low_psnr"]), 3),
+            (max(range(len(r_all)), key=lambda i: r_all[i]["hotspot_top5_psnr"]), 4),
+        }
+        render_table_png(
+            "表 S5 · 脑部 4 大局部区域 ROI 定量对比：PSNR (dB)↑ / 局部 SSIM↑（P2-6）",
+            ["Method", "高摄取皮层区", "深部灰质/基底节", "低摄取白质区", "Top-5% 病灶热点代理"],
+            r_rows,
+            r_best,
+            OUT_DIR / "table_p2_6_roi_metrics.png",
+            col_widths=[2.95, 1.85, 1.85, 1.85, 2.05],
+        )
+
+    print(f"\nGenerated all main + supplement PNG tables in {OUT_DIR}")
 
 
 if __name__ == "__main__":

@@ -88,3 +88,42 @@ def test_dcf_res_and_18_completed_runs():
     ham_dcf_orig_mean = (sel_psnr("ham_dcf_v2_composite_ema_s1234") + sel_psnr("ham_dcf_v2_composite_ema_s4321")) / 2.0
     assert ham_dcf_res_mean - ham_dcf_orig_mean > 0.30
     assert sel_psnr("mamba_dcf_res_v2_s1234") > sel_psnr("mamba_v2_composite_ema_s1234")
+
+
+def test_pdf_supplement_all_artifacts_complete():
+    sup_json = REPO / "results/pdf_supplement_20261215/PDF_SUPPLEMENT_COMPLETE.json"
+    assert sup_json.exists()
+    sup = json.loads(sup_json.read_text(encoding="utf-8"))
+    assert sup["complete"] is True
+    assert len(sup["p0_1_unseen15_zeroshot"]) >= 10
+    assert len(sup["p1_3_efficiency"]) == 13
+    assert len(sup["p2_5_dose_robustness"]) == 45  # 9 methods x 5 DRFs
+    assert len(sup["p2_6_quantitative"]) >= 14
+    assert len(sup["p2_6_roi"]) >= 14
+
+    # Verify HAM-DCF-Res ranks #1 on unseen-15 zero-shot PET cohort
+    u15 = {r["method"]: r["psnr_mean"] for r in sup["p0_1_unseen15_zeroshot"]}
+    assert u15["HAM-DCF-Res (v2)"] == max(u15.values())
+
+    # Verify all rendered tables and figures exist
+    expected_pngs = [
+        REPO / "tables/table5_pet_comparison_whole_volume.png",
+        REPO / "tables/table5b_pet_v2_composite_ema_whole_volume.png",
+        REPO / "tables/table6_pet_ablation_whole_volume.png",
+        REPO / "tables/table6b_pet_ablation_3seed_single_model_whole_volume.png",
+        REPO / "tables/table7_pet_mamba_ablation_whole_volume.png",
+        REPO / "tables/table7b_pet_mamba_single_model_whole_volume.png",
+        REPO / "tables/table_p0_1_unseen15_zeroshot.png",
+        REPO / "tables/table_p1_3_complexity_efficiency.png",
+        REPO / "tables/table_p2_5_dose_robustness.png",
+        REPO / "tables/table_p2_6_quantitative_suv_rc.png",
+        REPO / "tables/table_p2_6_roi_metrics.png",
+        REPO / "figures/attention_response_maps.png",
+        REPO / "figures/dcf_res_channel_weights.png",
+        REPO / "figures/dose_robustness_curves.png",
+        REPO / "figures/best_median_worst_cases.png",
+        REPO / "figures/ham_gate_weights.png",
+        REPO / "figures/dcf_channel_weights.png",
+    ]
+    for p in expected_pngs:
+        assert p.exists() and p.stat().st_size > 10_000, f"Missing or empty PNG: {p}"

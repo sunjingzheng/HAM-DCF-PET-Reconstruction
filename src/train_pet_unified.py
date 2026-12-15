@@ -82,11 +82,13 @@ def merge_pet(halves, layout: str = "DHW"):
 class PETHalfDataset(Dataset):
     """Loads 151 training cases (2 independent halves per case = 302 volumes/epoch)."""
 
-    def __init__(self, manifest_path: Path, split: str = "train", augment: bool = True):
+    def __init__(self, manifest_path: Path, split: str = "train", augment: bool = True, drf: int = 100):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.root = Path(manifest["root"])
         self.layout = manifest["volume_layout"]
         self.augment = augment
+        self.drf = int(drf)
+        self.alpha = math.sqrt((self.drf - 1.0) / 99.0)
         self.items = []
         for row in manifest["records"]:
             if row["split"] != split:
@@ -103,6 +105,8 @@ class PETHalfDataset(Dataset):
             x_vol = np.asarray(f[row["input_key"]][...], dtype=np.float32)
         with h5py.File(self.root / row["target"], "r") as f:
             y_vol = np.asarray(f[row["target_key"]][...], dtype=np.float32)
+        if self.drf != 100:
+            x_vol = np.clip(y_vol + self.alpha * (x_vol - y_vol), 0.0, None).astype(np.float32)
         x = minmax(split_pet(x_vol, self.layout)[half_idx])
         y = minmax(split_pet(y_vol, self.layout)[half_idx])
         if self.augment:
@@ -164,12 +168,14 @@ def evaluate_split_whole_volume(
     split: str,
     device: torch.device,
     tta_flip: bool = False,
+    drf: int = 100,
 ):
     import score_table as scorer
     metrics_mod, _ = scorer.metric_modules()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     root = Path(manifest["root"])
     layout = manifest["volume_layout"]
+    alpha = math.sqrt((int(drf) - 1.0) / 99.0)
     was_training = model.training
     model.eval()
     rows = {}
@@ -181,6 +187,8 @@ def evaluate_split_whole_volume(
                 x_vol = np.asarray(f[row["input_key"]][...], dtype=np.float32)
             with h5py.File(root / row["target"], "r") as f:
                 y_vol = np.asarray(f[row["target_key"]][...], dtype=np.float32)
+            if int(drf) != 100:
+                x_vol = np.clip(y_vol + alpha * (x_vol - y_vol), 0.0, None).astype(np.float32)
             x_halves = [minmax(h) for h in split_pet(x_vol, layout)]
             y_halves = [minmax(h) for h in split_pet(y_vol, layout)]
             p_halves = [infer_half(model, h, device, tta_flip=tta_flip) for h in x_halves]
@@ -211,10 +219,12 @@ def evaluate_official_36(
     device: torch.device,
     pred_dir: Path,
     tta_flip: bool = False,
+    drf: int = 100,
 ):
     import score_table as scorer
     metrics_mod, _ = scorer.metric_modules()
     inv = scorer.official_inventory()
+    alpha = math.sqrt((int(drf) - 1.0) / 99.0)
     pred_dir.mkdir(parents=True, exist_ok=True)
     model.eval()
     rows = {}
@@ -224,6 +234,8 @@ def evaluate_official_36(
             x_vol = np.asarray(f[row["input"]["key"]][...], dtype=np.float32)
         with h5py.File(CAMPUS / "data/pet" / row["target"]["name"], "r") as f:
             y_vol = np.asarray(f[row["target"]["key"]][...], dtype=np.float32)
+        if int(drf) != 100:
+            x_vol = np.clip(y_vol + alpha * (x_vol - y_vol), 0.0, None).astype(np.float32)
         x_halves = [minmax(h) for h in split_pet(x_vol, "DHW")]
         y_halves = [minmax(h) for h in split_pet(y_vol, "DHW")]
         p_halves = [infer_half(model, h, device, tta_flip=tta_flip) for h in x_halves]
@@ -285,6 +297,7 @@ def main():
     ap.add_argument("--ema", type=float, default=0.0, help="EMA decay (0 disables EMA)")
     ap.add_argument("--warmup-epochs", type=int, default=3)
     ap.add_argument("--val-every", type=int, default=1)
+    ap.add_argument("--drf", type=int, default=100, choices=[10, 20, 25, 50, 100])
     ap.add_argument("--eval-tta", action="store_true", help="Also evaluate 4x axial flip TTA")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--amp", action="store_true", default=True)
@@ -366,7 +379,7 @@ def main():
             history = json.loads(hist_p.read_text(encoding="utf-8"))
         print(f"[RESUME] {args.run_name} from epoch {start_epoch} (best_val_psnr={best_val_psnr:.4f} @ ep {best_epoch})", flush=True)
 
-    ds_train = PETHalfDataset(args.manifest, split="train", augment=True)
+    ds_train = PETHalfDataset(args.manifest, split="train", augment=True, drf=args.drf)
     loader = DataLoader(ds_train, batch_size=1, shuffle=True, num_workers=args.workers, pin_memory=True, drop_last=False)
 
     print(
@@ -480,7 +493,7 @@ def main():
         val_summary = None
         if do_val:
             tv0 = time.time()
-            val_summary, _ = evaluate_split_whole_volume(eval_model, args.manifest, "validation", device, tta_flip=False)
+            val_summary, _ = evaluate_split_whole_volume(eval_model, args.manifest, "validation", device, tta_flip=False, drf=args.drf)
             val_sec = time.time() - tv0
             vp = val_summary["primary"]["psnr_db"]
             vs = val_summary["primary"]["ssim"]
@@ -531,7 +544,7 @@ def main():
         model.load_state_dict(sd, strict=True)
         model.to(device).eval()
         pdir = args.out_root / "predictions" / f"{args.run_name}_{kind}"
-        summ, rows = evaluate_official_36(model, device, pdir, tta_flip=False)
+        summ, rows = evaluate_official_36(model, device, pdir, tta_flip=False, drf=args.drf)
         eval_results[kind] = {
             "epoch": int(st["epoch"]),
             "checkpoint_sha256": hashlib.sha256(ckpt_p.read_bytes()).hexdigest(),
@@ -542,9 +555,9 @@ def main():
         print(f"  [TEST-36 {kind:8s}] whole-volume 3D: PSNR={p['psnr_db']:.6f} SSIM={p['ssim']:.6f} NMSE={p['nmse']:.6f}", flush=True)
 
         if args.eval_tta and kind == "selected":
-            val_tta, _ = evaluate_split_whole_volume(model, args.manifest, "validation", device, tta_flip=True)
+            val_tta, _ = evaluate_split_whole_volume(model, args.manifest, "validation", device, tta_flip=True, drf=args.drf)
             pdir_tta = args.out_root / "predictions" / f"{args.run_name}_{kind}_tta4x"
-            summ_tta, rows_tta = evaluate_official_36(model, device, pdir_tta, tta_flip=True)
+            summ_tta, rows_tta = evaluate_official_36(model, device, pdir_tta, tta_flip=True, drf=args.drf)
             eval_results["selected_tta4x"] = {
                 "epoch": int(st["epoch"]),
                 "val_summary_tta4x": val_tta,
