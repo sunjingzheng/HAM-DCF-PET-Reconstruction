@@ -207,15 +207,26 @@ def main():
         col_widths=[2.7, 1.35, 1.35, 1.35],
     )
 
-    # 1b) Table 5b: Improved v2 Recipe (Composite L1+3D-SSIM+3D-Sobel + EMA + Cosine 80 ep)
+    # 1b) Table 5b: Complete Improved v2 Recipe + DCF-Res Ablation (80 ep, Pure Single-Model, Whole-Volume 3D)
+    def _mean_imp(names: list[str], ckpt: str):
+        recs = [_load_imp(n, ckpt) for n in names]
+        return {
+            k: sum(r[k] for r in recs) / len(recs)
+            for k in ("psnr_db", "ssim", "nmse")
+        }
+
     v2_entries = [
-        ("Base (v2)", _load_imp("base_v2_composite_ema_s1234", "selected"), _load_imp("base_v2_composite_ema_s1234", "selected_tta4x")),
-        ("Base+HAM (v2)", _load_imp("ham_v2_composite_ema_s1234", "selected"), _load_imp("ham_v2_composite_ema_s1234", "selected_tta4x")),
-        ("Base+DCF (v2, orig DCF)", _load_imp("dcf_v2_composite_ema_s1234", "selected"), _load_imp("dcf_v2_composite_ema_s1234", "selected_tta4x")),
-        ("Base+HAM+DCF (v2, orig DCF)", _load_imp("ham_dcf_v2_composite_ema_s1234", "selected"), _load_imp("ham_dcf_v2_composite_ema_s1234", "selected_tta4x")),
+        ("Mamba (v2, s1234)", 1, _mean_imp(["mamba_v2_composite_ema_s1234"], "selected"), _mean_imp(["mamba_v2_composite_ema_s1234"], "selected_tta4x")),
+        ("Mamba+DCF-Res (v2, s1234)", 1, _mean_imp(["mamba_dcf_res_v2_s1234"], "selected"), _mean_imp(["mamba_dcf_res_v2_s1234"], "selected_tta4x")),
+        ("Base (v2, 2-seed)", 2, _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s4321"], "selected"), _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s4321"], "selected_tta4x")),
+        ("Base+DCF (v2, orig DCF)", 1, _mean_imp(["dcf_v2_composite_ema_s1234"], "selected"), _mean_imp(["dcf_v2_composite_ema_s1234"], "selected_tta4x")),
+        ("Base+HAM+DCF (v2, orig DCF, 2-seed)", 2, _mean_imp(["ham_dcf_v2_composite_ema_s1234", "ham_dcf_v2_composite_ema_s4321"], "selected"), _mean_imp(["ham_dcf_v2_composite_ema_s1234", "ham_dcf_v2_composite_ema_s4321"], "selected_tta4x")),
+        ("Base+DCF-Res (v2, s1234)", 1, _mean_imp(["dcf_res_v2_s1234"], "selected"), _mean_imp(["dcf_res_v2_s1234"], "selected_tta4x")),
+        ("Base+HAM+DCF-Res (v2, 3-seed)", 3, _mean_imp(["ham_dcf_res_v2_s1234", "ham_dcf_res_v2_s2026", "ham_dcf_res_v2_s4321"], "selected"), _mean_imp(["ham_dcf_res_v2_s1234", "ham_dcf_res_v2_s2026", "ham_dcf_res_v2_s4321"], "selected_tta4x")),
+        ("Base+HAM (v2, 2-seed)", 2, _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s4321"], "selected"), _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s4321"], "selected_tta4x")),
     ]
     v2_rows = []
-    for label, sel_m, tta_m in v2_entries:
+    for label, n_s, sel_m, tta_m in v2_entries:
         v2_rows.append([
             label,
             f"{sel_m['psnr_db']:.3f}",
@@ -223,14 +234,21 @@ def main():
             f"{sel_m['nmse']:.4f}",
             f"{tta_m['psnr_db']:.3f}",
             f"{tta_m['ssim']:.4f}",
+            f"{tta_m['nmse']:.4f}",
         ])
+    best_v2_p = max(range(len(v2_entries)), key=lambda i: v2_entries[i][2]["psnr_db"])
+    best_v2_s = max(range(len(v2_entries)), key=lambda i: v2_entries[i][2]["ssim"])
+    best_v2_n = min(range(len(v2_entries)), key=lambda i: v2_entries[i][2]["nmse"])
+    best_v2_tp = max(range(len(v2_entries)), key=lambda i: v2_entries[i][3]["psnr_db"])
+    best_v2_ts = max(range(len(v2_entries)), key=lambda i: v2_entries[i][3]["ssim"])
+    best_v2_tn = min(range(len(v2_entries)), key=lambda i: v2_entries[i][3]["nmse"])
     render_table_png(
-        "表 5b · 复合损失 + EMA 改进配方（80 ep，Whole-Volume 3D，诊断原版 DCF 瓶颈）",
-        ["Method", "PSNR↑", "SSIM↑", "NMSE↓", "PSNR↑ (TTA4×)", "SSIM↑ (TTA4×)"],
+        "表 5b · 复合损失 + EMA + DCF-Res 完整对比（80 ep 纯单模型，Whole-Volume 3D）",
+        ["Method", "PSNR↑", "SSIM↑", "NMSE↓", "PSNR↑ (TTA4×)", "SSIM↑ (TTA4×)", "NMSE↓ (TTA4×)"],
         v2_rows,
-        {(1, 1), (1, 2), (1, 3), (1, 4), (1, 5)},
+        {(best_v2_p, 1), (best_v2_s, 2), (best_v2_n, 3), (best_v2_tp, 4), (best_v2_ts, 5), (best_v2_tn, 6)},
         OUT_DIR / "table5b_pet_v2_composite_ema_whole_volume.png",
-        col_widths=[2.7, 1.15, 1.15, 1.15, 1.45, 1.45],
+        col_widths=[3.15, 1.05, 1.05, 1.05, 1.35, 1.35, 1.35],
     )
 
     # 2) Table 6: Shared Full Workflow Whole-Volume 3D (Directly fills all pending cells in User Image 3!)
@@ -318,7 +336,7 @@ def main():
             {"method": m, "psnr_db": p, "ssim": s, "nmse": n} for m, p, s, n in t5_rows_data
         ],
         "table5b_v2_composite_ema": [
-            {"method": label, "selected": sel_m, "selected_tta4x": tta_m} for label, sel_m, tta_m in v2_entries
+            {"method": label, "n_seeds": n_s, "selected": sel_m, "selected_tta4x": tta_m} for label, n_s, sel_m, tta_m in v2_entries
         ],
         "table6_shared_full_workflow": [
             {"method": m, "psnr_db": p, "ssim": s, "nmse": n, "ptt_mean": ptt} for m, p, s, n, ptt in t6_shared_data
