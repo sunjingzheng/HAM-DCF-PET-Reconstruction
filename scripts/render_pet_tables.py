@@ -248,7 +248,7 @@ def main():
         v2_rows,
         {(best_v2_p, 1), (best_v2_s, 2), (best_v2_n, 3), (best_v2_tp, 4), (best_v2_ts, 5), (best_v2_tn, 6)},
         OUT_DIR / "table5b_pet_v2_composite_ema_whole_volume.png",
-        col_widths=[3.15, 1.05, 1.05, 1.05, 1.35, 1.35, 1.35],
+        col_widths=[3.95, 1.05, 1.05, 1.05, 1.72, 1.72, 1.72],
     )
 
     # 2) Table 6: Shared Full Workflow Whole-Volume 3D (Directly fills all pending cells in User Image 3!)
