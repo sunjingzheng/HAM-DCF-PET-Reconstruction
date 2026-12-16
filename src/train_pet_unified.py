@@ -316,6 +316,18 @@ def main():
         return
 
     train_dir.mkdir(parents=True, exist_ok=True)
+    lock_fh = None
+    if os.name != "nt":
+        import fcntl
+        lock_fh = (run_dir / "RUN.lock").open("w")
+        try:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"[SKIP] Run currently locked by another GPU worker: {args.run_name}", flush=True)
+            return
+        if result_path.exists():
+            print(f"[SKIP] Already finished after lock check: {result_path}", flush=True)
+            return
     (run_dir / "config.json").write_text(
         json.dumps({k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}, indent=2) + "\n",
         encoding="utf-8",
