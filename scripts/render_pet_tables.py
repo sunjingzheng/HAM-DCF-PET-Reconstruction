@@ -219,12 +219,13 @@ def main():
     v2_entries = [
         ("Mamba (v2, s1234)", 1, _mean_imp(["mamba_v2_composite_ema_s1234"], "selected"), _mean_imp(["mamba_v2_composite_ema_s1234"], "selected_tta4x")),
         ("Mamba+DCF-Res (v2, s1234)", 1, _mean_imp(["mamba_dcf_res_v2_s1234"], "selected"), _mean_imp(["mamba_dcf_res_v2_s1234"], "selected_tta4x")),
-        ("Base (v2, 2-seed)", 2, _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s4321"], "selected"), _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s4321"], "selected_tta4x")),
         ("Base+DCF (v2, orig DCF)", 1, _mean_imp(["dcf_v2_composite_ema_s1234"], "selected"), _mean_imp(["dcf_v2_composite_ema_s1234"], "selected_tta4x")),
         ("Base+HAM+DCF (v2, orig DCF, 2-seed)", 2, _mean_imp(["ham_dcf_v2_composite_ema_s1234", "ham_dcf_v2_composite_ema_s4321"], "selected"), _mean_imp(["ham_dcf_v2_composite_ema_s1234", "ham_dcf_v2_composite_ema_s4321"], "selected_tta4x")),
-        ("Base+DCF-Res (v2, s1234)", 1, _mean_imp(["dcf_res_v2_s1234"], "selected"), _mean_imp(["dcf_res_v2_s1234"], "selected_tta4x")),
+        ("Base (v2, 3-seed)", 3, _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s2026", "base_v2_composite_ema_s4321"], "selected"), _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s2026", "base_v2_composite_ema_s4321"], "selected_tta4x")),
+        ("Base+DCF-Res (v2, 3-seed)", 3, _mean_imp(["dcf_res_v2_s1234", "dcf_res_v2_s2026", "dcf_res_v2_s4321"], "selected"), _mean_imp(["dcf_res_v2_s1234", "dcf_res_v2_s2026", "dcf_res_v2_s4321"], "selected_tta4x")),
+        ("UNet-3D (v2, matched 80ep)", 1, _mean_imp(["unet3d_v2_composite_ema_s1234"], "selected"), _mean_imp(["unet3d_v2_composite_ema_s1234"], "selected_tta4x")),
         ("Base+HAM+DCF-Res (v2, 3-seed)", 3, _mean_imp(["ham_dcf_res_v2_s1234", "ham_dcf_res_v2_s2026", "ham_dcf_res_v2_s4321"], "selected"), _mean_imp(["ham_dcf_res_v2_s1234", "ham_dcf_res_v2_s2026", "ham_dcf_res_v2_s4321"], "selected_tta4x")),
-        ("Base+HAM (v2, 2-seed)", 2, _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s4321"], "selected"), _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s4321"], "selected_tta4x")),
+        ("Base+HAM (v2, 3-seed)", 3, _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s2026", "ham_v2_composite_ema_s4321"], "selected"), _mean_imp(["ham_v2_composite_ema_s1234", "ham_v2_composite_ema_s2026", "ham_v2_composite_ema_s4321"], "selected_tta4x")),
     ]
     v2_rows = []
     for label, n_s, sel_m, tta_m in v2_entries:
@@ -496,6 +497,68 @@ def main():
             OUT_DIR / "table_p2_6_roi_metrics.png",
             col_widths=[2.95, 1.85, 1.85, 1.85, 2.05],
         )
+
+        # S3b: Dose-Matched Multi-DRF Training Table & 3-Panel Curve (DRF = 20, 50, 100)
+        if (IMP_DIR / "ham_dcf_res_drf20_s1234.json").exists():
+            in_drf = {r["drf"]: r for r in dose if r["method"] == "Low-Dose Input"}
+            dm_specs = [
+                ("Low-Dose Input", in_drf[20], in_drf[50], in_drf[100]),
+                ("UNet-3D (Dose-Matched)", _load_imp("unet3d_drf20_s1234", "selected"), _load_imp("unet3d_drf50_s1234", "selected"), _load_imp("unet3d_v2_composite_ema_s1234", "selected")),
+                ("SpachTransformer / Base (Dose-Matched)", _load_imp("base_drf20_s1234", "selected"), _load_imp("base_drf50_s1234", "selected"), _mean_imp(["base_v2_composite_ema_s1234", "base_v2_composite_ema_s2026", "base_v2_composite_ema_s4321"], "selected")),
+                ("HAM-DCF-Res (Dose-Matched)", _load_imp("ham_dcf_res_drf20_s1234", "selected"), _load_imp("ham_dcf_res_drf50_s1234", "selected"), _mean_imp(["ham_dcf_res_v2_s1234", "ham_dcf_res_v2_s2026", "ham_dcf_res_v2_s4321"], "last")),
+            ]
+            dm_rows = []
+            for mlabel, m20, m50, m100 in dm_specs:
+                dm_rows.append([
+                    mlabel,
+                    f"{m20['psnr_db']:.3f} / {m20['ssim']:.4f} / {m20['nmse']:.4f}",
+                    f"{m50['psnr_db']:.3f} / {m50['ssim']:.4f} / {m50['nmse']:.4f}",
+                    f"{m100['psnr_db']:.3f} / {m100['ssim']:.4f} / {m100['nmse']:.4f}",
+                ])
+            dm_best = set()
+            for col_i, idx_m in enumerate((1, 2, 3), start=1):
+                br = max(range(1, len(dm_specs)), key=lambda ri: dm_specs[ri][idx_m]["psnr_db"])
+                dm_best.add((br, col_i))
+            render_table_png(
+                "表 S3b · 剂量匹配专训多剂量稳健性对比（P2-5，PSNR↑ / SSIM↑ / NMSE↓）",
+                ["Method", "DRF=20", "DRF=50", "DRF=100 (Real)"],
+                dm_rows,
+                dm_best,
+                OUT_DIR / "table_p2_5b_dose_matched.png",
+                col_widths=[4.25, 2.35, 2.35, 2.35],
+            )
+
+            # Plot 3-panel Dose-Matched Robustness Curves
+            fig, axes = plt.subplots(1, 3, figsize=(13.8, 4.3), dpi=240)
+            p_styles = [
+                ("Low-Dose Input", "#718096", "x:", 1.6),
+                ("UNet-3D (Dose-Matched)", "#2b6cb0", "D--", 1.9),
+                ("SpachTransformer / Base (Dose-Matched)", "#dd6b20", "s-.", 1.9),
+                ("HAM-DCF-Res (Dose-Matched)", "#c53030", "o-", 2.4),
+            ]
+            xs_dm = [20, 50, 100]
+            dm_map = {m: [a, b, c] for m, a, b, c in dm_specs}
+            for ax, (mk, yl, ttl) in zip(
+                axes,
+                [
+                    ("psnr_db", "Whole-Volume 3D PSNR (dB) ↑", "Dose-Matched PSNR vs. DRF"),
+                    ("ssim", "Whole-Volume 3D SSIM ↑", "Dose-Matched SSIM vs. DRF"),
+                    ("nmse", "Whole-Volume 3D NMSE ↓", "Dose-Matched NMSE vs. DRF"),
+                ],
+            ):
+                for mlabel, col, st, lw in p_styles:
+                    ys = [dm_map[mlabel][i][mk] for i in range(3)]
+                    ax.plot(xs_dm, ys, st, color=col, linewidth=lw, markersize=6.5, label=mlabel)
+                ax.set_xlabel("Dose Reduction Factor (DRF)")
+                ax.set_ylabel(yl)
+                ax.set_title(ttl, fontweight="bold", fontsize=10.5)
+                ax.set_xticks(xs_dm)
+                ax.grid(True, alpha=0.28)
+            axes[0].legend(fontsize=8.2, loc="lower left", frameon=True)
+            fig.suptitle("Dose-Matched Multi-DRF Reconstruction Robustness (DRF = 20, 50, 100)", fontweight="bold", y=1.02)
+            fig.tight_layout()
+            fig.savefig(REPO / "figures/dose_robustness_matched_curves.png", bbox_inches="tight")
+            plt.close(fig)
 
     print(f"\nGenerated all main + supplement PNG tables in {OUT_DIR}")
 

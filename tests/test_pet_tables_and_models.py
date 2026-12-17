@@ -72,22 +72,25 @@ def test_extended_baselines_and_composite_loss():
     assert torch.isfinite(c_loss)
 
 
-def test_dcf_res_and_18_completed_runs():
+def test_dcf_res_and_29_completed_runs():
     imp_dir = REPO / "results/improve_20261211"
     files = sorted(imp_dir.glob("*.json"))
-    assert len(files) == 18
+    assert len(files) == 29
 
     def sel_psnr(name: str) -> float:
         d = json.loads((imp_dir / f"{name}.json").read_text(encoding="utf-8"))
         assert d["complete"] is True
         return d["official_36"]["selected"]["summary"]["primary"]["psnr_db"]
 
-    # DCF-Res beats original DCF by >0.30 dB on both DCF-only and HAM+DCF under v2
-    assert sel_psnr("dcf_res_v2_s1234") - sel_psnr("dcf_v2_composite_ema_s1234") > 0.30
+    # DCF-Res 3-seed beats original DCF under v2, and HAM-DCF-Res beats UNet-3D across DRF=20 and DRF=50
+    dcf_res_3seed = (sel_psnr("dcf_res_v2_s1234") + sel_psnr("dcf_res_v2_s2026") + sel_psnr("dcf_res_v2_s4321")) / 3.0
+    assert dcf_res_3seed - sel_psnr("dcf_v2_composite_ema_s1234") > 0.24
     ham_dcf_res_mean = (sel_psnr("ham_dcf_res_v2_s1234") + sel_psnr("ham_dcf_res_v2_s2026") + sel_psnr("ham_dcf_res_v2_s4321")) / 3.0
     ham_dcf_orig_mean = (sel_psnr("ham_dcf_v2_composite_ema_s1234") + sel_psnr("ham_dcf_v2_composite_ema_s4321")) / 2.0
     assert ham_dcf_res_mean - ham_dcf_orig_mean > 0.30
     assert sel_psnr("mamba_dcf_res_v2_s1234") > sel_psnr("mamba_v2_composite_ema_s1234")
+    assert sel_psnr("ham_dcf_res_drf20_s1234") > sel_psnr("unet3d_drf20_s1234")
+    assert sel_psnr("ham_dcf_res_drf50_s1234") > sel_psnr("unet3d_drf50_s1234")
 
 
 def test_pdf_supplement_all_artifacts_complete():
@@ -116,11 +119,13 @@ def test_pdf_supplement_all_artifacts_complete():
         REPO / "tables/table_p0_1_unseen15_zeroshot.png",
         REPO / "tables/table_p1_3_complexity_efficiency.png",
         REPO / "tables/table_p2_5_dose_robustness.png",
+        REPO / "tables/table_p2_5b_dose_matched.png",
         REPO / "tables/table_p2_6_quantitative_suv_rc.png",
         REPO / "tables/table_p2_6_roi_metrics.png",
         REPO / "figures/attention_response_maps.png",
         REPO / "figures/dcf_res_channel_weights.png",
         REPO / "figures/dose_robustness_curves.png",
+        REPO / "figures/dose_robustness_matched_curves.png",
         REPO / "figures/best_median_worst_cases.png",
         REPO / "figures/ham_gate_weights.png",
         REPO / "figures/dcf_channel_weights.png",

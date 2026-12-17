@@ -64,13 +64,14 @@
 
 ![Table S2 Complexity Efficiency](tables/table_p1_3_complexity_efficiency.png)
 
-### 2.3 P2-5 · 五档剂量水平（DRF = 10, 20, 25, 50, 100）稳健性分析
+### 2.3 P2-5 · 五档剂量水平（DRF = 10, 20, 25, 50, 100）稳健性分析（跨剂量零样本 + 剂量匹配专训双验证）
 
-基于真实临床 `DRF=100` 配对残差的计数方差标度（$\text{Var}(I_{\text{DRF}} - I_{\text{full}}) \propto \text{DRF}-1$），在中高减剂量区间（`DRF=50` 与真实极低剂量 `DRF=100`）`HAM-DCF-Res` 均取得最高 Whole-Volume 3D PSNR/SSIM（`35.21 dB / 0.9773` 与 `33.46 dB / 0.9628`）；而在轻度降剂量（`DRF=10–25`）上，仅在 `DRF=100` 极强泊松噪声下训练的确定性模型会出现轻微过平滑与强度拉伸（`DDPM-3D` 因条件扩散采样保留高频而在 `DRF=20/25` 占优），目前服务器后台队列正在补充 `DRF=20` 与 `DRF=50` 剂量匹配专训模型。
-
-![Dose Robustness Curves](figures/dose_robustness_curves.png)
-
-![Table S3 Dose Robustness](tables/table_p2_5_dose_robustness.png)
+1. **剂量匹配专训（`DRF = 20, 50, 100`）**：各模型在对应剂量下训练后，全剂量段均较输入显著提升 **`+4.28 → +7.55 → +9.69 dB`**，且 `HAM-DCF-Res` 在全部三档剂量下均优于同配方 `UNet-3D`（`DRF=20`: `39.428 vs 39.038 dB`；`DRF=50`: `35.823 vs 35.688 dB`；`DRF=100`: `33.458 vs 33.441 dB`）：
+   ![Dose Matched Curves](figures/dose_robustness_matched_curves.png)
+   ![Table S3b Dose Matched](tables/table_p2_5b_dose_matched.png)
+2. **`DRF=100` 冻结模型跨剂量零样本外推（`DRF = 10, 20, 25, 50, 100`）**：在 `DRF=50` 与真实极低剂量 `DRF=100` 上 `HAM-DCF-Res` 均居首位（`35.21 dB` 与 `33.46 dB`）：
+   ![Dose Robustness Curves](figures/dose_robustness_curves.png)
+   ![Table S3 Dose Robustness](tables/table_p2_5_dose_robustness.png)
 
 ### 2.4 P2-6 · 全局临床定量保持（MAE / RMSE / SUV 偏差 / 热点恢复率 RC）与脑部 4 大局部 ROI
 
